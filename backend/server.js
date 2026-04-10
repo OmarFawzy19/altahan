@@ -51,7 +51,7 @@ app.listen(PORT, () => {
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
   setInterval(async () => {
     try {
-      const backupDir = path.join(__dirname, '../backups');
+      const backupDir = process.env.BACKUP_DIR || path.join(__dirname, '../backups');
       if (!fs.existsSync(backupDir)) {
         fs.mkdirSync(backupDir, { recursive: true });
       }

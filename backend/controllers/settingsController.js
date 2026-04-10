@@ -25,7 +25,7 @@ function generateCSV(headers, rows) {
 // POST /api/settings/backup
 exports.backupDatabase = async (req, res) => {
   try {
-    const backupDir = path.join(__dirname, '../../backups');
+    const backupDir = process.env.BACKUP_DIR || path.join(__dirname, '../../backups');
     if (!fs.existsSync(backupDir)) {
       fs.mkdirSync(backupDir, { recursive: true });
     }

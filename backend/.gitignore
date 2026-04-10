@@ -1,5 +1,6 @@
-node_modules/
-fox_pos.db
-*.db-shm
-*.db-wal
+node_modules
+dist
+release
+out
 .env
+*.log

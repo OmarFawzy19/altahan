@@ -1,7 +1,16 @@
 // src/lib/api.ts
 // Replace your useStore calls with these API functions
 
-const BASE = "/api";
+// Declare window type for TypeScript
+declare global {
+  interface Window {
+    API_URL?: string;
+  }
+}
+
+const BASE = typeof window !== "undefined" && window.API_URL 
+  ? window.API_URL 
+  : "http://localhost:3001/api";
 
 async function req<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
