@@ -1,5 +1,6 @@
-export function formatCurrency(amount: number): string {
-  return `${amount.toLocaleString('ar-EG')} ج.م`;
+export function formatCurrency(amount: number | undefined | null): string {
+  const value = Number(amount || 0);
+  return `${value.toLocaleString('ar-EG')} ج.م`;
 }
 
 export function formatDate(date: string): string {

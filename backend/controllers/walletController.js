@@ -2,79 +2,168 @@
 const db = require('../db/database');
 const { v4: uuidv4 } = require('uuid');
 
-// GET /api/wallet
-exports.get = (req, res) => {
+/**
+ * Internal atomic helper to update the Main Wallet balance and log the transaction.
+ * Must be called inside an existing database transaction when used by other controllers.
+ * 
+ * @param {number} walletId - Always 1 (Main Wallet)
+ * @param {number} amount - Positive for incoming, negative for outgoing
+ * @param {string} type - 'in' or 'out'
+ * @param {string} source - 'sale', 'purchase', 'payment', 'collection', 'deposit', 'withdrawal'
+ * @param {string} referenceId - ID of the related object
+ * @param {string} description - Human-readable description of the transaction
+ * @throws Error if insufficient funds
+ */
+exports.updateBalance = (walletId, amount, type, source, referenceId, description = '') => {
+  const wallet = db.prepare('SELECT allow_negative FROM wallets WHERE id = ?').get(walletId);
+  if (!wallet) throw new Error('Wallet not found');
+
+  const sumRow = db.prepare(`SELECT COALESCE(SUM(CASE WHEN type = 'in' THEN amount ELSE -amount END), 0) as total FROM wallet_transactions WHERE wallet_id = ?`).get(walletId);
+  const currentBalance = sumRow.total;
+  const newBalance = currentBalance + amount;
+
+  // Rule: Main Wallet must never go below zero
+  if (wallet.allow_negative === 0 && newBalance < 0) {
+    throw new Error('رصيد المحفظة غير كافي');
+  }
+
+  // Update balance
+  db.prepare('UPDATE wallets SET balance = ? WHERE id = ?').run(newBalance, walletId);
+
+  // Log transaction
+  db.prepare(`
+    INSERT INTO wallet_transactions (id, wallet_id, type, amount, source, description, reference_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(uuidv4(), walletId, type, Math.abs(amount), source, description, referenceId || null);
+
+  return newBalance;
+};
+
+// GET /api/wallet — returns Main Wallet info
+exports.list = (req, res) => {
   try {
-    const row = db.prepare('SELECT balance FROM wallet WHERE id = 1').get();
-    res.json({ balance: row ? row.balance : 0 });
+    const sumRow = db.prepare(`SELECT COALESCE(SUM(CASE WHEN type = 'in' THEN amount ELSE -amount END), 0) as total FROM wallet_transactions WHERE wallet_id = 1`).get();
+    const trueBalance = sumRow.total;
+
+    // Cache the true balance back to the wallets table
+    db.prepare('UPDATE wallets SET balance = ? WHERE id = 1').run(trueBalance);
+
+    const wallet = db.prepare('SELECT id, name, balance FROM wallets WHERE id = 1').get();
+    res.json(wallet || { id: 1, name: 'Main Wallet', balance: trueBalance });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
-// PATCH /api/wallet/add
-exports.add = (req, res) => {
+// GET /api/wallet/statement — full wallet statement with running balance
+exports.getStatement = (req, res) => {
   try {
-    const { amount } = req.body;
-    if (!amount || amount <= 0) return res.status(400).json({ error: 'amount must be positive' });
-    db.prepare('UPDATE wallet SET balance = balance + ? WHERE id = 1').run(amount);
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
+    const { from, to, period } = req.query;
 
-// PATCH /api/wallet/deduct
-exports.deduct = (req, res) => {
-  try {
-    const { amount } = req.body;
-    if (!amount || amount <= 0) return res.status(400).json({ error: 'amount must be positive' });
-    db.prepare('UPDATE wallet SET balance = MAX(0, balance - ?) WHERE id = 1').run(amount);
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
+    let dateFrom = null;
+    let dateTo = null;
 
-// GET /api/wallet/expenses
-exports.listExpenses = (req, res) => {
-  try {
-    const rows = db.prepare('SELECT * FROM expenses ORDER BY date DESC').all();
-    res.json(
-      rows.map(r => ({
-        id:       r.id,
-        date:     r.date,
-        category: r.category,
-        amount:   r.amount,
-        note:     r.note || undefined,
-      }))
-    );
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-// POST /api/wallet/expenses
-exports.addExpense = (req, res) => {
-  try {
-    const { date, category, amount, note } = req.body;
-    if (!category || !amount || amount <= 0) {
-      return res.status(400).json({ error: 'category and amount are required' });
+    // Handle period presets
+    if (period) {
+      const now = new Date();
+      dateTo = now.toISOString();
+      switch (period) {
+        case 'last_month':
+          dateFrom = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()).toISOString();
+          break;
+        case 'last_3_months':
+          dateFrom = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()).toISOString();
+          break;
+        case 'last_6_months':
+          dateFrom = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate()).toISOString();
+          break;
+      }
+    } else {
+      if (from) dateFrom = from;
+      if (to) dateTo = to;
     }
 
-    const id = uuidv4();
-    db.prepare(
-      'INSERT INTO expenses (id, date, category, amount, note) VALUES (?, ?, ?, ?, ?)'
-    ).run(id, date, category, amount, note || null);
+    // Get all transactions for wallet 1, ordered by date ascending
+    let query = 'SELECT * FROM wallet_transactions WHERE wallet_id = 1';
+    const params = [];
 
-    const expense = db.prepare('SELECT * FROM expenses WHERE id = ?').get(id);
-    res.status(201).json({
-      id:       expense.id,
-      date:     expense.date,
-      category: expense.category,
-      amount:   expense.amount,
-      note:     expense.note || undefined,
+    if (dateFrom) {
+      query += ' AND created_at >= ?';
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      query += ' AND created_at <= ?';
+      params.push(dateTo);
+    }
+
+    query += ' ORDER BY created_at ASC';
+    const transactions = db.prepare(query).all(...params);
+
+    // Calculate running balance
+    // We need the balance BEFORE the filtered window to start the running balance correctly
+    let startBalance = 0;
+    if (dateFrom) {
+      const beforeSum = db.prepare(`
+        SELECT 
+          COALESCE(SUM(CASE WHEN type = 'in' THEN amount ELSE -amount END), 0) AS net
+        FROM wallet_transactions 
+        WHERE wallet_id = 1 AND created_at < ?
+      `).get(dateFrom);
+      startBalance = beforeSum.net;
+    }
+
+    let runningBalance = startBalance;
+    const result = transactions.map(tx => {
+      const txAmount = tx.type === 'in' ? tx.amount : -tx.amount;
+      runningBalance += txAmount;
+
+      // Generate human-readable type label
+      let typeLabel = '';
+      switch (tx.source) {
+        case 'sale':       typeLabel = 'فاتورة بيع'; break;
+        case 'purchase':   typeLabel = 'فاتورة شراء'; break;
+        case 'payment':    typeLabel = 'سداد مورد'; break;
+        case 'collection': typeLabel = 'تحصيل عميل'; break;
+        case 'deposit':    typeLabel = 'إيداع شخصي'; break;
+        case 'withdrawal': typeLabel = 'سحب شخصي'; break;
+        case 'expense':    typeLabel = 'مصروف'; break;
+        case 'transfer':   typeLabel = 'تحويل'; break;
+        default:           typeLabel = tx.source; break;
+      }
+
+      return {
+        id: tx.id,
+        date: tx.created_at,
+        type: tx.type,
+        source: tx.source,
+        typeLabel,
+        description: tx.description || '',
+        amount: tx.amount,
+        direction: tx.type === 'in' ? '+' : '-',
+        runningBalance,
+      };
     });
+
+    // Current wallet balance
+    const wallet = db.prepare('SELECT balance FROM wallets WHERE id = 1').get();
+
+    res.json({
+      balance: wallet?.balance || 0,
+      startBalance,
+      transactions: result,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// GET /api/wallet/transactions (legacy, simplified)
+exports.getTransactions = (req, res) => {
+  try {
+    const rows = db.prepare(
+      'SELECT * FROM wallet_transactions WHERE wallet_id = 1 ORDER BY created_at DESC LIMIT 100'
+    ).all();
+    res.json(rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

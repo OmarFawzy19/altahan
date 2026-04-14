@@ -17,12 +17,17 @@ export default function PurchaseInvoicePage() {
   const [selectedProduct, setSelectedProduct] = useState('');
   const [qty, setQty] = useState('');
   const [paid, setPaid] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [paymentSource, setPaymentSource] = useState<'wallet' | 'external'>('wallet');
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
 
   useEffect(() => { SuppliersAPI.list().then(setSuppliers); }, []);
 
   const supplier = useMemo(() => suppliers.find(s => s.id === supplierId), [suppliers, supplierId]);
-  const total = useMemo(() => items.reduce((sum, i) => sum + i.total, 0), [items]);
+  const subtotal = useMemo(() => items.reduce((sum, i) => sum + i.total, 0), [items]);
+  const discountPercent = Math.min(100, Math.max(0, Number(discount) || 0));
+  const discountAmount = subtotal * (discountPercent / 100);
+  const total = subtotal - discountAmount;
   const remaining = total - (Number(paid) || 0);
 
   const addItemToInvoice = () => {
@@ -36,24 +41,38 @@ export default function PurchaseInvoicePage() {
 
   const handleSubmit = async () => {
     if (!supplier || items.length === 0) { toast.error('يرجى اختيار المورد وإضافة منتجات'); return; }
-    const paidAmount = Number(paid) || 0;
-    const status = getPaymentStatus(paidAmount, total);
-    const { number } = await InvoicesAPI.getNextNumber('purchase');
 
-    const invoice = await InvoicesAPI.add({
-      number, type: 'purchase', date: new Date().toISOString(),
-      entityId: supplier.id, entityName: supplier.name,
-      items, total, paid: paidAmount, remaining: total - paidAmount, status,
-    });
-
-    if (total - paidAmount > 0) {
-      await SuppliersAPI.update(supplier.id, { balance: supplier.balance + (total - paidAmount) });
+    // Validate all items have prices
+    const invalidItem = items.find(item => !item.unitPrice || item.unitPrice <= 0);
+    if (invalidItem) {
+      toast.error(`سعر الوحدة مطلوب لجميع المنتجات (${invalidItem.productName})`);
+      return;
     }
 
-    toast.success('تم إنشاء فاتورة الشراء بنجاح');
-    setPreviewInvoice(invoice);
-    setSupplierId(''); setItems([]); setPaid('');
-    SuppliersAPI.list().then(setSuppliers);
+    try {
+      const paidAmount = Number(paid) || 0;
+      const status = getPaymentStatus(paidAmount, total);
+      const { number } = await InvoicesAPI.getNextNumber('purchase');
+
+      const invoice = await InvoicesAPI.add({
+        number, type: 'purchase', date: new Date().toISOString(),
+        entityId: supplier.id, entityName: supplier.name,
+        items, total, subtotal, discount: discountAmount,
+        paid: paidAmount, remaining: total - paidAmount, status,
+        paymentSource,
+      });
+
+      if (total - paidAmount > 0) {
+        await SuppliersAPI.update(supplier.id, { balance: supplier.balance + (total - paidAmount) });
+      }
+
+      toast.success('تم إنشاء فاتورة الشراء بنجاح');
+      setPreviewInvoice(invoice);
+      setSupplierId(''); setItems([]); setPaid(''); setPaymentSource('wallet');
+      SuppliersAPI.list().then(setSuppliers);
+    } catch (err: any) {
+      toast.error(err.message || 'فشل في إنشاء الفاتورة');
+    }
   };
 
   return (
@@ -113,8 +132,28 @@ export default function PurchaseInvoicePage() {
               )}
 
               <div className="border-t border-border pt-4 space-y-3">
+                <div className="flex justify-between text-base"><span>المجموع الفرعي</span><span>{formatCurrency(subtotal)}</span></div>
+                <div>
+                  <Label>نسبة الخصم (%)</Label>
+                  <Input value={discount} onChange={e => { const v = Number(e.target.value); if (e.target.value === '' || (v >= 0 && v <= 100)) setDiscount(e.target.value); }} type="number" min="0" max="100" placeholder="0" />
+                </div>
+                {discountAmount > 0 && <div className="flex justify-between text-sm text-muted-foreground"><span>الخصم ({discountPercent}%)</span><span>- {formatCurrency(discountAmount)}</span></div>}
                 <div className="flex justify-between text-lg font-bold"><span>الإجمالي</span><span>{formatCurrency(total)}</span></div>
                 <div><Label>المدفوع (ج.م)</Label><Input value={paid} onChange={e => setPaid(e.target.value)} type="number" placeholder="0" /></div>
+                
+                {Number(paid) > 0 && (
+                  <div>
+                    <Label>مصدر الدفع</Label>
+                    <Select value={paymentSource} onValueChange={(v: any) => setPaymentSource(v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="wallet">من المحفظة</SelectItem>
+                        <SelectItem value="external">دفع خارجي (لا يخصم من المحفظة)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
                 <div className="flex justify-between text-lg font-bold text-destructive"><span>الباقي</span><span>{formatCurrency(Math.max(0, remaining))}</span></div>
                 <Button onClick={handleSubmit} className="w-full" size="lg">إنشاء الفاتورة</Button>
               </div>

@@ -1,13 +1,16 @@
 import { useState, useMemo, useEffect } from 'react';
-import { InvoicesAPI, Invoice } from '@/lib/api';
+import { InvoicesAPI, Invoice, DateFilter } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { formatCurrency, formatDate, getStatusColor } from '@/lib/formatters';
-import { Search, FileText } from 'lucide-react';
+import { Search, FileText, CalendarDays, RotateCcw } from 'lucide-react';
 import InvoicePreview from '@/components/InvoicePreview';
+
+type PeriodPreset = 'last_month' | 'last_3_months' | 'last_6_months';
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -15,7 +18,24 @@ export default function InvoicesPage() {
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
 
-  useEffect(() => { InvoicesAPI.list().then(setInvoices); }, []);
+  // Date filter
+  const [activePeriod, setActivePeriod] = useState<PeriodPreset | 'custom' | 'all'>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  const loadInvoices = async () => {
+    const filter: DateFilter = {};
+    if (activePeriod === 'custom') {
+      if (dateFrom) filter.from = dateFrom;
+      if (dateTo) filter.to = dateTo + 'T23:59:59';
+    } else if (activePeriod !== 'all') {
+      filter.period = activePeriod;
+    }
+    const data = await InvoicesAPI.list(filter);
+    setInvoices(data);
+  };
+
+  useEffect(() => { loadInvoices(); }, [activePeriod, dateFrom, dateTo]);
 
   const filtered = useMemo(() => {
     let result = [...invoices].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -27,11 +47,24 @@ export default function InvoicesPage() {
     return result;
   }, [invoices, typeFilter, search]);
 
+  const resetDateFilters = () => {
+    setActivePeriod('all');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  const periodButtons: { key: PeriodPreset | 'all'; label: string }[] = [
+    { key: 'all', label: 'الكل' },
+    { key: 'last_month', label: 'آخر شهر' },
+    { key: 'last_3_months', label: 'آخر 3 شهور' },
+    { key: 'last_6_months', label: 'آخر 6 شهور' },
+  ];
+
   return (
     <div>
       <h1 className="text-2xl font-bold text-foreground mb-6">سجل الفواتير</h1>
       <Card className="mb-6">
-        <CardContent className="p-4">
+        <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap gap-4 items-end">
             <div className="flex-1 min-w-[200px]">
               <Label>بحث</Label>
@@ -52,6 +85,45 @@ export default function InvoicesPage() {
               </Select>
             </div>
           </div>
+
+          {/* Date Filter */}
+          <div className="flex flex-wrap gap-2 items-end">
+            {periodButtons.map(btn => (
+              <Button
+                key={btn.key}
+                variant={activePeriod === btn.key ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => { setActivePeriod(btn.key as PeriodPreset | 'all'); setDateFrom(''); setDateTo(''); }}
+              >
+                {btn.label}
+              </Button>
+            ))}
+            <Button
+              variant={activePeriod === 'custom' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setActivePeriod('custom')}
+              className="gap-1"
+            >
+              <CalendarDays className="w-3.5 h-3.5" /> فترة مخصصة
+            </Button>
+            {activePeriod !== 'all' && (
+              <Button variant="ghost" size="sm" onClick={resetDateFilters} className="gap-1 text-muted-foreground">
+                <RotateCcw className="w-3.5 h-3.5" /> إلغاء
+              </Button>
+            )}
+          </div>
+          {activePeriod === 'custom' && (
+            <div className="flex gap-3 items-end">
+              <div>
+                <Label className="text-xs">من تاريخ</Label>
+                <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-40 h-9" />
+              </div>
+              <div>
+                <Label className="text-xs">إلى تاريخ</Label>
+                <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-40 h-9" />
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

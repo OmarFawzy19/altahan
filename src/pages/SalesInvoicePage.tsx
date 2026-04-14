@@ -46,29 +46,42 @@ export default function SalesInvoicePage() {
 
   const handleSubmit = async () => {
     if (!customer || items.length === 0) { toast.error('يرجى اختيار العميل وإضافة منتجات'); return; }
-    const paidAmount = Number(paid) || 0;
-    const status = getPaymentStatus(paidAmount, total);
-    const { number } = await InvoicesAPI.getNextNumber('sale');
 
-    const invoice = await InvoicesAPI.add({
-      number, type: 'sale', date: new Date().toISOString(),
-      entityId: customer.id, entityName: customer.name,
-      items, total, paid: paidAmount, remaining: total - paidAmount, status,
-    });
-
-    // Deduct stock
-    await InventoryAPI.deductStock(items.map(i => ({ productId: i.productId, quantity: i.quantity })));
-
-    // Update customer balance if remaining > 0
-    if (total - paidAmount > 0) {
-      await CustomersAPI.update(customer.id, { balance: customer.balance + (total - paidAmount) });
+    // Validate all items have prices
+    const invalidItem = items.find(item => !item.unitPrice || item.unitPrice <= 0);
+    if (invalidItem) {
+      toast.error(`سعر الوحدة مطلوب لجميع المنتجات (${invalidItem.productName})`);
+      return;
     }
 
-    toast.success('تم إنشاء فاتورة البيع بنجاح');
-    setPreviewInvoice(invoice);
-    setCustomerId(''); setItems([]); setPaid(''); setDiscount('');
-    InventoryAPI.list().then(setInventory);
-    CustomersAPI.list().then(setCustomers);
+    try {
+      const paidAmount = Number(paid) || 0;
+      const status = getPaymentStatus(paidAmount, total);
+      const { number } = await InvoicesAPI.getNextNumber('sale');
+
+      const invoice = await InvoicesAPI.add({
+        number, type: 'sale', date: new Date().toISOString(),
+        entityId: customer.id, entityName: customer.name,
+        items, total, subtotal, discount: discountAmount,
+        paid: paidAmount, remaining: total - paidAmount, status,
+      });
+
+      // Deduct stock
+      await InventoryAPI.deductStock(items.map(i => ({ productId: i.productId, quantity: i.quantity })));
+
+      // Update customer balance if remaining > 0
+      if (total - paidAmount > 0) {
+        await CustomersAPI.update(customer.id, { balance: customer.balance + (total - paidAmount) });
+      }
+
+      toast.success('تم إنشاء فاتورة البيع بنجاح');
+      setPreviewInvoice(invoice);
+      setCustomerId(''); setItems([]); setPaid(''); setDiscount('');
+      InventoryAPI.list().then(setInventory);
+      CustomersAPI.list().then(setCustomers);
+    } catch (err: any) {
+      toast.error(err.message || 'فشل في إنشاء الفاتورة');
+    }
   };
 
   return (

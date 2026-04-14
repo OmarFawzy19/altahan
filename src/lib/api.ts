@@ -1,5 +1,5 @@
 // src/lib/api.ts
-// Replace your useStore calls with these API functions
+// API client for Fox POS backend
 
 // Declare window type for TypeScript
 declare global {
@@ -22,6 +22,22 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(err.error || "Request failed");
   }
   return res.json();
+}
+
+// ── Date Filter Helpers ───────────────────────────────────────────────────────
+export interface DateFilter {
+  period?: 'last_month' | 'last_3_months' | 'last_6_months';
+  from?: string;
+  to?: string;
+  category?: string;
+}
+
+function buildDateParams(params: URLSearchParams, filter?: DateFilter) {
+  if (!filter) return;
+  if (filter.period) params.append('period', filter.period);
+  if (filter.from) params.append('from', filter.from);
+  if (filter.to) params.append('to', filter.to);
+  if (filter.category) params.append('category', filter.category);
 }
 
 // ── Customers ──────────────────────────────────────────────────────────────
@@ -52,22 +68,37 @@ export const InventoryAPI = {
 
 // ── Invoices ───────────────────────────────────────────────────────────────
 export const InvoicesAPI = {
-  list: () => req<Invoice[]>("/invoices"),
+  list: (filter?: DateFilter) => {
+    const params = new URLSearchParams();
+    buildDateParams(params, filter);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return req<Invoice[]>(`/invoices${qs}`);
+  },
   getNextNumber: (type: "sale" | "purchase") => req<{ number: number }>(`/invoices/next-number/${type}`),
+  getDetails: (id: string) => req<Invoice & { totalDebt: number }>(`/invoices/${id}/details`),
   add: (data: Omit<Invoice, "id">) => req<Invoice>("/invoices", { method: "POST", body: JSON.stringify(data) }),
   delete: (id: string) => req<void>(`/invoices/${id}`, { method: "DELETE" }),
 };
 
 // ── Payments ───────────────────────────────────────────────────────────────
-export interface PaymentsFilter { sort?: 'desc' | 'asc'; clientId?: string; supplierId?: string; }
+export interface PaymentsFilter { 
+  sort?: 'desc' | 'asc'; 
+  clientId?: string; 
+  supplierId?: string;
+  period?: string;
+  from?: string;
+  to?: string;
+}
 
 export const PaymentsAPI = {
   list: (params?: PaymentsFilter) => {
-    // Strip empty values
     const queryParams = new URLSearchParams();
     if (params?.sort) queryParams.append('sort', params.sort);
     if (params?.clientId) queryParams.append('clientId', params.clientId);
     if (params?.supplierId) queryParams.append('supplierId', params.supplierId);
+    if (params?.period) queryParams.append('period', params.period);
+    if (params?.from) queryParams.append('from', params.from);
+    if (params?.to) queryParams.append('to', params.to);
     
     const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
     return req<Payment[]>(`/payments${queryString}`);
@@ -76,21 +107,93 @@ export const PaymentsAPI = {
 };
 
 // ── Wallet ─────────────────────────────────────────────────────────────────
+export interface WalletInfo {
+  id: number; name: string; balance: number;
+}
+
+export interface WalletStatementEntry {
+  id: string;
+  date: string;
+  type: string;
+  source: string;
+  typeLabel: string;
+  description: string;
+  amount: number;
+  direction: '+' | '-';
+  runningBalance: number;
+}
+
+export interface WalletStatement {
+  balance: number;
+  startBalance: number;
+  transactions: WalletStatementEntry[];
+}
+
 export const WalletAPI = {
-  get: () => req<{ balance: number }>("/wallet"),
-  add: (amount: number) => req<void>("/wallet/add", { method: "PATCH", body: JSON.stringify({ amount }) }),
-  deduct: (amount: number) => req<void>("/wallet/deduct", { method: "PATCH", body: JSON.stringify({ amount }) }),
-  listExpenses: () => req<Expense[]>("/wallet/expenses"),
-  addExpense: (data: Omit<Expense, "id">) => req<Expense>("/wallet/expenses", { method: "POST", body: JSON.stringify(data) }),
+  get: () => req<WalletInfo>("/wallet"),
+  getStatement: (filter?: DateFilter) => {
+    const params = new URLSearchParams();
+    buildDateParams(params, filter);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return req<WalletStatement>(`/wallet/statement${qs}`);
+  },
+  getTransactions: () => req<WalletTransaction[]>('/wallet/transactions'),
+};
+
+// ── Personal Accounts ──────────────────────────────────────────────────────
+export const PersonalAccountsAPI = {
+  list: () => req<PersonalAccount[]>("/personal-accounts"),
+  getById: (id: string) => req<PersonalAccount>(`/personal-accounts/${id}`),
+  add: (data: { name: string }) => req<PersonalAccount>("/personal-accounts", { method: "POST", body: JSON.stringify(data) }),
+  update: (id: string, data: { name: string }) => req<void>(`/personal-accounts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id: string) => req<void>(`/personal-accounts/${id}`, { method: "DELETE" }),
+  deposit: (data: { personId: string; amount: number; note?: string; date?: string }) =>
+    req<PersonalAccount>("/personal-accounts/deposit", { method: "POST", body: JSON.stringify(data) }),
+  withdraw: (data: { personId: string; amount: number; note?: string; date?: string }) =>
+    req<PersonalAccount>("/personal-accounts/withdraw", { method: "POST", body: JSON.stringify(data) }),
+  getStatement: (id: string, filter?: DateFilter) => {
+    const params = new URLSearchParams();
+    buildDateParams(params, filter);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return req<PersonalStatement>(`/personal-accounts/${id}/statement${qs}`);
+  },
 };
 
 // ── Settings ───────────────────────────────────────────────────────────────
 export const SettingsAPI = {
   backup: () => req<{ success: boolean; message: string; filename: string }>("/settings/backup", { method: "POST" }),
   resetSystem: (password: string) => req<{ success: boolean; message: string }>("/settings/reset-system", { method: "POST", body: JSON.stringify({ password }) }),
-  // for CSV export, it's better to redirect the browser to the URL directly so it downloads the file
   exportCustomersUrl: `${BASE}/settings/export/customers`,
   exportSuppliersUrl: `${BASE}/settings/export/suppliers`,
+};
+
+// ── Expenses ───────────────────────────────────────────────────────────────
+export const ExpensesAPI = {
+  list: (filter?: DateFilter) => {
+    const params = new URLSearchParams();
+    buildDateParams(params, filter);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return req<Expense[]>(`/expenses${qs}`);
+  },
+  report: (filter?: DateFilter) => {
+    const params = new URLSearchParams();
+    buildDateParams(params, filter);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return req<ExpenseReport>(`/expenses/report${qs}`);
+  },
+  add: (data: { category: string; amount: number; note?: string }) =>
+    req<Expense>("/expenses", { method: "POST", body: JSON.stringify(data) }),
+  delete: (id: string) => req<void>(`/expenses/${id}`, { method: "DELETE" }),
+};
+
+// ── Profit ─────────────────────────────────────────────────────────────────
+export const ProfitAPI = {
+  report: (filter?: DateFilter) => {
+    const params = new URLSearchParams();
+    buildDateParams(params, filter);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return req<ProfitReport>(`/profit/report${qs}`);
+  },
 };
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -112,12 +215,60 @@ export interface InvoiceItem {
 export interface Invoice {
   id: string; number: number; type: "sale" | "purchase"; date: string;
   entityId: string; entityName: string; items: InvoiceItem[];
-  total: number; paid: number; remaining: number; status: string;
+  total: number; subtotal: number; discount: number;
+  paid: number; remaining: number; status: string;
+  paymentSource?: "wallet" | "external";
 }
 export interface Payment {
   id: string; date: string; entityType: "customer" | "supplier";
   entityId: string; entityName: string; amount: number; note?: string;
+  paymentSource?: "wallet" | "external";
 }
 export interface Expense {
-  id: string; date: string; category: string; amount: number; note?: string;
+  id: string; category: string; amount: number; note?: string; created_at: string;
+}
+export interface ExpenseReport {
+  categories: { category: string; count: number; total: number }[];
+  grandTotal: number;
+}
+export interface ProfitProductRow {
+  productId: string;
+  productName: string;
+  qtySold: number;
+  totalSell: number;
+  totalCost: number;
+  avgBuyPrice: number;
+  avgSellPrice: number;
+  profit: number;
+}
+export interface ProfitReport {
+  products: ProfitProductRow[];
+  summary: {
+    totalSell: number;
+    totalCost: number;
+    grossProfit: number;
+    totalExpenses: number;
+    netProfit: number;
+  };
+}
+export interface WalletTransaction {
+  id: string; wallet_id: number; type: string; amount: number;
+  source: string; reference_id?: string; created_at: string;
+}
+export interface PersonalAccount {
+  id: string; name: string; balance: number;
+}
+export interface PersonalTransactionEntry {
+  id: string;
+  date: string;
+  type: 'deposit' | 'withdrawal';
+  typeLabel: string;
+  amount: number;
+  note: string;
+  runningBalance: number;
+}
+export interface PersonalStatement {
+  person: PersonalAccount;
+  startBalance: number;
+  transactions: PersonalTransactionEntry[];
 }

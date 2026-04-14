@@ -1,6 +1,53 @@
-node_modules
-dist
-release
-out
-.env
+# Node modules
+node_modules/
+
+# Build outputs
+dist/
+build/
+release/
+out/
+
+# Electron
+*.asar
+*.exe
+*.dmg
+
+# Logs
+logs/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Env files
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Database (مهم جدًا عندك)
+*.sqlite
+*.db
+data/
+backups/
+
+# Cache
+.cache/
+*.tsbuildinfo
+
+# Testing
+coverage/
+
+# Vite
+.vite/
+
+# Misc
+tmp/
+temp/

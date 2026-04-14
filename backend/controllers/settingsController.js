@@ -18,14 +18,14 @@ function generateCSV(headers, rows) {
       return val;
     }).join(',');
   }).join('\n');
-  
+
   return BOM + csvHeaders + csvRows;
 }
 
 // POST /api/settings/backup
 exports.backupDatabase = async (req, res) => {
   try {
-    const backupDir = process.env.BACKUP_DIR || path.join(__dirname, '../../backups');
+    const backupDir = path.join(process.cwd(), 'backups');
     if (!fs.existsSync(backupDir)) {
       fs.mkdirSync(backupDir, { recursive: true });
     }
@@ -93,19 +93,19 @@ exports.resetSystem = (req, res) => {
     }
 
     const clearDB = db.transaction(() => {
-      // Order matters to avoid foreign key constraints failing if any existed, though standard wipe
+      // Order matters: items before parents (FK constraints)
+      db.prepare('DELETE FROM wallet_transactions').run();
       db.prepare('DELETE FROM invoice_items').run();
       db.prepare('DELETE FROM invoices').run();
       db.prepare('DELETE FROM supplier_products').run();
       db.prepare('DELETE FROM expenses').run();
       db.prepare('DELETE FROM payments').run();
-      db.prepare('DELETE FROM inventory').run(); // "products"
+      db.prepare('DELETE FROM inventory').run();
       db.prepare('DELETE FROM suppliers').run();
       db.prepare('DELETE FROM customers').run();
-      
-      // Reset wallet to initial state
-      db.prepare('DELETE FROM wallet').run();
-      db.prepare('INSERT INTO wallet (id, balance) VALUES (1, 0)').run();
+
+      // Reset both wallets to zero balance
+      db.prepare('UPDATE wallets SET balance = 0 WHERE id IN (1, 2)').run();
     });
 
     clearDB();

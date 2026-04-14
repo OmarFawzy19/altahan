@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { CustomersAPI, SuppliersAPI, InventoryAPI, InvoicesAPI, WalletAPI, Customer, Supplier, InventoryItem, Invoice } from '@/lib/api';
+import { CustomersAPI, SuppliersAPI, InventoryAPI, InvoicesAPI, WalletAPI, Customer, Supplier, InventoryItem, Invoice, WalletInfo } from '@/lib/api';
 import { formatCurrency } from '@/lib/formatters';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Truck, Users, Package, FileText, Wallet, Database, Download, AlertTriangle } from 'lucide-react';
+import { Truck, Users, Package, FileText, Wallet, Database, Download, Upload, AlertTriangle } from 'lucide-react';
 import { formatDate, getStatusColor } from '@/lib/formatters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,9 +34,10 @@ export default function DashboardPage() {
       InvoicesAPI.list(),
       WalletAPI.get(),
     ]).then(([c, s, inv, invs, w]) => {
-      setCustomers(c); setSuppliers(s); setInventory(inv); setInvoices(invs); setWallet(w.balance);
+      setCustomers(c); setSuppliers(s); setInventory(inv); setInvoices(invs);
+      setWallet(Number(w?.balance || 0));
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
   };
 
   useEffect(() => { load(); }, []);
@@ -81,6 +82,26 @@ export default function DashboardPage() {
             <Database className="w-4 h-4" />
             نسخ احتياطي
           </Button>
+
+          {window.electronAPI?.restoreDatabase && (
+            <Button variant="outline" className="gap-2" onClick={async () => {
+              const confirmed = window.confirm('هل أنت متأكد من استعادة النسخة الاحتياطية؟ سيتم إعادة تشغيل التطبيق بعد الاستعادة.');
+              if (!confirmed) return;
+              try {
+                const result = await window.electronAPI!.restoreDatabase();
+                if (result.error) {
+                  toast.error(result.error);
+                } else if (result.message === 'تم الإلغاء') {
+                  // User cancelled file picker - do nothing
+                }
+              } catch (err: any) {
+                toast.error(err.message || 'فشل في الاستعادة');
+              }
+            }}>
+              <Upload className="w-4 h-4" />
+              استعادة نسخة احتياطية
+            </Button>
+          )}
 
           <a href={SettingsAPI.exportCustomersUrl} download>
             <Button variant="outline" className="gap-2">

@@ -23,8 +23,11 @@ app.use('/api/suppliers',  require('./routes/suppliers'));
 app.use('/api/inventory',  require('./routes/inventory'));
 app.use('/api/invoices',   require('./routes/invoices'));
 app.use('/api/payments',   require('./routes/payments'));
-app.use('/api/wallet',     require('./routes/wallet'));
-app.use('/api/settings',   require('./routes/settings'));
+app.use('/api/wallet',             require('./routes/wallet'));
+app.use('/api/personal-accounts',  require('./routes/personalAccounts'));
+app.use('/api/settings',           require('./routes/settings'));
+app.use('/api/expenses',           require('./routes/expenses'));
+app.use('/api/profit',             require('./routes/profit'));
 
 // ── Health check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

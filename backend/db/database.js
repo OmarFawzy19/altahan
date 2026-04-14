@@ -1,11 +1,17 @@
-// db/database.js — SQLite connection singleton
 const Database = require('better-sqlite3');
 const path = require('path');
+const fs = require('fs');
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'fox_pos.db');
+const APP_DIR = process.cwd();
+const DB_DIR = path.join(APP_DIR, 'data');
+
+if (!fs.existsSync(DB_DIR)) {
+  fs.mkdirSync(DB_DIR, { recursive: true });
+}
+
+const DB_PATH = path.join(DB_DIR, 'fox_pos.db');
 const db = new Database(DB_PATH);
 
-// Enable WAL mode for better concurrent performance
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 

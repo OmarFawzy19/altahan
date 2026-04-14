@@ -14,6 +14,10 @@ import WalletPage from "@/pages/WalletPage";
 import InvoicesPage from "@/pages/InvoicesPage";
 import CustomerStatementPage from "@/pages/CustomerStatementPage";
 import SupplierStatementPage from "@/pages/SupplierStatementPage";
+import PersonalAccountsPage from "@/pages/PersonalAccountsPage";
+import PersonStatementPage from "@/pages/PersonStatementPage";
+import ExpensesPage from "@/pages/ExpensesPage";
+import ProfitReportPage from "@/pages/ProfitReportPage";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,6 +40,10 @@ const App = () => (
             <Route path="/payments" element={<PaymentsPage />} />
             <Route path="/wallet" element={<WalletPage />} />
             <Route path="/invoices" element={<InvoicesPage />} />
+            <Route path="/personal-accounts" element={<PersonalAccountsPage />} />
+            <Route path="/personal-accounts/:id/statement" element={<PersonStatementPage />} />
+            <Route path="/expenses" element={<ExpensesPage />} />
+            <Route path="/profit-report" element={<ProfitReportPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AppLayout>

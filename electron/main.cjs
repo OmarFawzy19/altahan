@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const path = require('path')
 
 const fs = require('fs')
@@ -65,3 +65,110 @@ app.on('window-all-closed', () => {
 
   if (process.platform !== 'darwin') app.quit()
 })
+
+ipcMain.handle('print-to-pdf', async (event, htmlContent) => {
+  try {
+    const { canceled, filePath } = await dialog.showSaveDialog({
+      title: 'حفظ الفاتورة كـ PDF',
+      defaultPath: `invoice_${Date.now()}.pdf`,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    });
+
+    if (canceled || !filePath) return { success: false, message: 'Canceled' };
+
+    // Create a temporary file to accurately capture paths via base tag
+    const tempPath = path.join(app.getPath('temp'), `print_${Date.now()}.html`);
+    fs.writeFileSync(tempPath, htmlContent, 'utf-8');
+
+    // Create a hidden window
+    const printWin = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true
+      }
+    });
+
+    await printWin.loadFile(tempPath);
+
+    const pdfData = await printWin.webContents.printToPDF({
+      printBackground: true,
+      margin: {
+        marginType: 'custom',
+        top: 10, bottom: 10, left: 10, right: 10
+      }
+    });
+
+    fs.writeFileSync(filePath, pdfData);
+    printWin.close();
+    
+    try {
+      fs.unlinkSync(tempPath); // cleanup temporary html
+    } catch(e) {}
+
+    return { success: true, filePath };
+  } catch (error) {
+    console.error('PDF generation error:', error);
+    return { success: false, error: 'حدث خطأ أثناء إنشاء الـ PDF' };
+  }
+});
+
+// ── Restore Database from Backup ───────────────────────────────────────────
+ipcMain.handle('restore-database', async () => {
+  try {
+    // 1. Ask user to pick a .db file
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+      title: 'اختر ملف النسخة الاحتياطية',
+      filters: [{ name: 'SQLite Database', extensions: ['db', 'sqlite'] }],
+      properties: ['openFile'],
+    });
+
+    if (canceled || !filePaths.length) {
+      return { success: false, message: 'تم الإلغاء' };
+    }
+
+    const selectedFile = filePaths[0];
+    const dbPath = path.join(process.cwd(), 'data', 'fox_pos.db');
+
+    // 2. Create a safety backup of the current database before replacing
+    const backupDir = path.join(process.cwd(), 'backups');
+    if (!fs.existsSync(backupDir)) {
+      fs.mkdirSync(backupDir, { recursive: true });
+    }
+    const safetyBackupPath = path.join(backupDir, `fox_pos_pre_restore_${Date.now()}.db`);
+
+    // 3. Close the database connection
+    const db = require('../backend/db/database');
+    try {
+      // Backup current DB before closing
+      if (fs.existsSync(dbPath)) {
+        await db.backup(safetyBackupPath);
+      }
+      db.close();
+    } catch (closeErr) {
+      console.error('Error closing DB:', closeErr);
+      // Continue anyway — we need to replace the file
+    }
+
+    // 4. Copy the selected backup file over the current database
+    // Also remove WAL and SHM journal files if they exist
+    try {
+      fs.copyFileSync(selectedFile, dbPath);
+      const walPath = dbPath + '-wal';
+      const shmPath = dbPath + '-shm';
+      if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
+      if (fs.existsSync(shmPath)) fs.unlinkSync(shmPath);
+    } catch (copyErr) {
+      return { success: false, error: 'فشل في نسخ ملف النسخة الاحتياطية: ' + copyErr.message };
+    }
+
+    // 5. Restart the app so the new database is loaded fresh with migrations
+    app.relaunch();
+    app.exit(0);
+
+    return { success: true };
+  } catch (error) {
+    console.error('Restore error:', error);
+    return { success: false, error: 'حدث خطأ أثناء الاستعادة: ' + error.message };
+  }
+});

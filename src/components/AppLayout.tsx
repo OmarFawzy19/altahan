@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Truck, Package, FileText, CreditCard, Menu, X, Wallet, ClipboardList, ChevronRight, ChevronLeft } from 'lucide-react';
+import { LayoutDashboard, Users, Truck, Package, FileText, CreditCard, Menu, X, Wallet, ClipboardList, ChevronRight, ChevronLeft, Users2, Receipt, BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -13,6 +13,9 @@ const navItems = [
   { path: '/payments', label: 'التحصيل والسداد', icon: CreditCard },
   { path: '/wallet', label: 'المحفظة', icon: Wallet },
   { path: '/invoices', label: 'سجل الفواتير', icon: ClipboardList },
+  { path: '/personal-accounts', label: 'الحسابات الشخصية', icon: Users2 },
+  { path: '/expenses', label: 'المصروفات', icon: Receipt },
+  { path: '/profit-report', label: 'تقرير الأرباح', icon: BarChart3 },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
