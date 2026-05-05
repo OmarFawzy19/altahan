@@ -1,17 +1,18 @@
 // controllers/paymentsController.js
 const db = require('../db/database');
 const { v4: uuidv4 } = require('uuid');
+const walletController = require('./walletController');
 
 function toPayment(row) {
   return {
-    id:            row.id,
-    date:          row.date,
-    entityType:    row.entity_type,
-    entityId:      row.entity_id,
-    entityName:    row.entity_name,
-    amount:        row.amount,
-    invoiceId:     row.invoice_id || undefined,
-    note:          row.note || undefined,
+    id: row.id,
+    date: row.date,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    entityName: row.entity_name,
+    amount: row.amount,
+    invoiceId: row.invoice_id || undefined,
+    note: row.note || undefined,
     paymentSource: row.payment_source || 'wallet',
   };
 }
@@ -94,24 +95,66 @@ exports.add = (req, res) => {
       `).run(id, date, entityType, entityId, entityName, amount, invoiceId || null, note || null, source);
 
       // Wallet Updates
-      const walletController = require('./walletController');
       if (entityType === 'customer') {
         // Customer collection increases Main Wallet
         walletController.updateBalance(1, amount, 'in', 'collection', id, `تحصيل من ${entityName}`);
+        // Decrease customer debt
+        db.prepare('UPDATE customers SET balance = balance - ? WHERE id = ?').run(amount, entityId);
       } else if (entityType === 'supplier') {
         // Supplier payment: only affect wallet if source is 'wallet'
         if (source === 'wallet') {
           walletController.updateBalance(1, -amount, 'out', 'payment', id, `سداد إلى ${entityName}`);
         }
         // If source is 'external', wallet is NOT affected
-        // Supplier debt reduction is handled by the frontend updating supplier.balance
+
+        // Decrease supplier debt
+        db.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ?').run(amount, entityId);
       }
+
+      // Log action for Undo System
+      db.prepare('INSERT INTO action_logs (id, action_type, reference_id) VALUES (?, ?, ?)').run(uuidv4(), 'payment', id);
     });
 
     addPaymentTx();
 
     const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
     res.status(201).json(toPayment(payment));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// DELETE /api/payments/:id
+exports.remove = (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const removePaymentTx = db.transaction(() => {
+      const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+      if (!payment) throw new Error('الدفعة غير موجودة');
+
+      // 1. Reverse Wallet & Entity Balance
+      if (payment.entity_type === 'customer') {
+        // Customer payment reversed -> money leaves wallet, debt increases
+        walletController.updateBalance(1, -payment.amount, 'out', 'reversal', id, `عكس تحصيل من ${payment.entity_name}`);
+        db.prepare('UPDATE customers SET balance = balance + ? WHERE id = ?').run(payment.amount, payment.entity_id);
+      } else if (payment.entity_type === 'supplier') {
+        // Supplier payment reversed -> money returns to wallet, debt increases
+        if (payment.payment_source === 'wallet') {
+          walletController.updateBalance(1, payment.amount, 'in', 'reversal', id, `عكس سداد إلى ${payment.entity_name}`);
+        }
+        db.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(payment.amount, payment.entity_id);
+      }
+
+      // 2. Remove Payment Record
+      db.prepare('DELETE FROM payments WHERE id = ?').run(id);
+
+      // 3. Remove Action Log
+      db.prepare('DELETE FROM action_logs WHERE reference_id = ?').run(id);
+    });
+
+    removePaymentTx();
+    res.json({ success: true, message: 'تم حذف الدفعة بنجاح وعكس آثارها' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

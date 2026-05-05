@@ -5,16 +5,19 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { ArrowRight, Printer } from 'lucide-react';
+import { ArrowRight, Printer, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface StatementEntry {
   date: string;
   type: 'invoice' | 'payment';
+  isReturn?: boolean;
   invoiceNumber?: number;
   total: number;
   paid: number;
+  paidFromCredit: number;
   remaining: number;
+  paymentId?: string;
 }
 
 export default function SupplierStatementPage() {
@@ -47,16 +50,18 @@ export default function SupplierStatementPage() {
     if (!id) return [];
     let items: StatementEntry[] = [];
 
-    // Purchase invoices from this supplier
+    // Purchase invoices + purchase returns from this supplier
     invoices
       .filter(inv => inv.type === 'purchase' && inv.entityId === id)
       .forEach(inv => {
         items.push({
           date: inv.date,
           type: 'invoice',
+          isReturn: inv.status === 'مرتجع',
           invoiceNumber: inv.number,
           total: inv.total,
           paid: inv.paid,
+          paidFromCredit: inv.paidFromCredit || 0,
           remaining: inv.remaining,
         });
       });
@@ -70,7 +75,9 @@ export default function SupplierStatementPage() {
           type: 'payment',
           total: p.amount,
           paid: p.amount,
+          paidFromCredit: 0,
           remaining: 0,
+          paymentId: p.id,
         });
       });
 
@@ -81,45 +88,70 @@ export default function SupplierStatementPage() {
 
   // Apply filters and calculate running balance
   const displayEntries = useMemo(() => {
-    let runningBalance = 0; // Negative means we owe them, positive means they owe us (if overpaid). But usually statement is Debit/Credit.
-    // For a supplier: Invoice increases how much we owe them (Credit). Payment decreases how much we owe them (Debit).
-    // Let's treat our Balance to them: Balance = Sum(Invoices) - Sum(Payments)
+    let runningBalance = supplier?.opening_balance ?? 0;
 
     return allEntries.map(entry => {
-      let debit = 0; // Payment to supplier
-      let credit = 0; // Invoice from supplier
+      let debit = 0; // Payment to supplier (reduces what we owe)
+      let credit = 0; // Invoice from supplier (increases what we owe)
 
       if (entry.type === 'invoice') {
-        credit = entry.total;
-        debit = entry.paid; // If part of the invoice was paid immediately
+        if (entry.isReturn) {
+          // Return: only the non-cash-refunded portion reduces what we owe.
+          // entry.paid = cash supplier refunded to us (goes through wallet, not debt)
+          // entry.total - entry.paid = amount actually deducted from supplier balance
+          debit = entry.total - entry.paid;
+        } else {
+          credit = entry.total;
+          // Only the CASH portion we paid reduces balance here.
+          // The credit portion was already counted as a payment entry above.
+          debit = entry.paid - (entry.paidFromCredit || 0);
+        }
       } else {
-        debit = entry.total; // Independent payment
+        debit = entry.total;
       }
 
       runningBalance += (credit - debit);
-
       return { ...entry, runningBalance };
     })
-      .filter(entry => {
-        // Apply filters on the display list but KEEP the running balance correct
-        if (dateFrom && entry.date < dateFrom) return false;
-        if (dateTo && entry.date > dateTo) return false;
-        if (typeFilter === 'invoices' && entry.type !== 'invoice') return false;
-        if (typeFilter === 'payments' && entry.type !== 'payment') return false;
-        return true;
-      });
-  }, [allEntries, dateFrom, dateTo, typeFilter]);
+    .filter(entry => {
+      if (dateFrom && entry.date < dateFrom) return false;
+      if (dateTo && entry.date > dateTo) return false;
+      if (typeFilter === 'invoices' && entry.type !== 'invoice') return false;
+      if (typeFilter === 'payments' && entry.type !== 'payment') return false;
+      return true;
+    });
+  }, [allEntries, dateFrom, dateTo, typeFilter, supplier]);
 
   const summary = useMemo(() => {
-    const totalInvoices = allEntries.filter(e => e.type === 'invoice').reduce((s, e) => s + e.total, 0);
+    const normalInvoices = allEntries.filter(e => e.type === 'invoice' && !e.isReturn);
+    const returnInvoices = allEntries.filter(e => e.type === 'invoice' && e.isReturn);
+    const totalInvoices = normalInvoices.reduce((s, e) => s + e.total, 0);
+    const totalReturns  = returnInvoices.reduce((s, e) => s + e.total, 0);
+    // Cash refunded by supplier for returns (goes through wallet, not debt)
+    const totalReturnRefunds = returnInvoices.reduce((s, e) => s + e.paid, 0);
+    // totalPaid = standalone payments + cash paid at invoice time (excluding credit-from-advance)
     const totalPaid =
       allEntries.filter(e => e.type === 'payment').reduce((s, e) => s + e.paid, 0) +
-      allEntries.filter(e => e.type === 'invoice').reduce((s, e) => s + e.paid, 0);
-    return { totalInvoices, totalPaid, remaining: totalInvoices - totalPaid };
-  }, [allEntries]);
+      normalInvoices.reduce((s, e) => s + (e.paid - (e.paidFromCredit || 0)), 0);
+    // remaining = invoices - returns - paid + returnRefunds (refunds cancel part of the return's debt effect)
+    return { totalInvoices, totalReturns, totalPaid, remaining: totalInvoices - totalReturns - totalPaid + totalReturnRefunds + (supplier?.opening_balance ?? 0) };
+  }, [allEntries, supplier]);
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDeletePayment = async (paymentId: string, amount: number) => {
+    if (!confirm(`هل أنت متأكد من حذف هذه الدفعة (${formatCurrency(amount)})؟\nسيتم عكس جميع آثارها على الرصيد والمحفظة.`)) return;
+    try {
+      await PaymentsAPI.remove(paymentId);
+      const [suppliers, invs, pays] = await Promise.all([SuppliersAPI.list(), InvoicesAPI.list(), PaymentsAPI.list()]);
+      setSupplier(suppliers.find(s => s.id === id) ?? null);
+      setInvoices(invs);
+      setPayments(pays);
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء الحذف');
+    }
   };
 
   if (loading) {
@@ -155,11 +187,17 @@ export default function SupplierStatementPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">إجمالي الفواتير (مشتريات)</p>
             <p className="text-xl font-bold text-foreground">{formatCurrency(summary.totalInvoices)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-sm text-muted-foreground">إجمالي المرتجعات</p>
+            <p className="text-xl font-bold text-orange-500">{formatCurrency(summary.totalReturns)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -170,9 +208,11 @@ export default function SupplierStatementPage() {
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-muted-foreground">الرصيد المتبقي (علينا)</p>
-            <p className={`text-xl font-bold ${summary.remaining > 0 ? 'text-destructive' : 'text-foreground'}`}>
-              {formatCurrency(summary.remaining)}
+            <p className="text-sm text-muted-foreground">
+              {summary.remaining > 0 ? 'الرصيد المتبقي (عليا فلوس)' : summary.remaining < 0 ? 'رصيد مقدم (ليا فلوس)' : 'الرصيد'}
+            </p>
+            <p className={`text-xl font-bold ${summary.remaining > 0 ? 'text-destructive' : summary.remaining < 0 ? 'text-green-600' : 'text-foreground'}`}>
+              {formatCurrency(Math.abs(summary.remaining))}
             </p>
           </CardContent>
         </Card>
@@ -221,7 +261,8 @@ export default function SupplierStatementPage() {
                   <TableHead className="text-right">رقم الفاتورة</TableHead>
                   <TableHead className="text-right">إجمالي الفاتورة</TableHead>
                   <TableHead className="text-right">المدفوع / الدفعة</TableHead>
-                  <TableHead className="text-right font-bold text-primary">الرصيد المتحرك</TableHead>
+                  <TableHead className="text-right font-bold text-primary">الرصيد</TableHead>
+                  <TableHead className="no-print"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -229,15 +270,34 @@ export default function SupplierStatementPage() {
                   <TableRow key={idx}>
                     <TableCell>{formatDate(entry.date)}</TableCell>
                     <TableCell>
-                      <Badge variant={entry.type === 'invoice' ? 'default' : 'secondary'}>
-                        {entry.type === 'invoice' ? 'فاتورة شراء' : 'دفعة للمورد'}
+                      <Badge variant={entry.type === 'invoice' ? (entry.isReturn ? 'outline' : 'default') : 'secondary'}
+                        className={entry.isReturn ? 'border-orange-400 text-orange-600' : ''}>
+                        {entry.type === 'invoice' ? (entry.isReturn ? 'مرتجع مشتريات' : 'فاتورة شراء') : 'دفعة للمورد'}
                       </Badge>
                     </TableCell>
                     <TableCell>{entry.invoiceNumber ?? '—'}</TableCell>
                     <TableCell>{entry.type === 'invoice' ? formatCurrency(entry.total) : '—'}</TableCell>
                     <TableCell>{formatCurrency(entry.paid)}</TableCell>
-                    <TableCell className="font-bold">
-                      {formatCurrency(entry.runningBalance)}
+                    <TableCell className={`font-bold ${(entry as any).runningBalance > 0 ? 'text-destructive' : (entry as any).runningBalance < 0 ? 'text-green-600' : ''}`}>
+                      {(entry as any).runningBalance > 0 
+                        ? `عليا: ${formatCurrency((entry as any).runningBalance)}`
+                        : (entry as any).runningBalance < 0 
+                          ? `ليا: ${formatCurrency(Math.abs((entry as any).runningBalance))}`
+                          : formatCurrency(0)
+                      }
+                    </TableCell>
+                    <TableCell className="no-print">
+                      {entry.type === 'payment' && (entry as any).paymentId && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDeletePayment((entry as any).paymentId, entry.paid)}
+                          title="حذف الدفعة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

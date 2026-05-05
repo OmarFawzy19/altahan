@@ -18,6 +18,9 @@ import PersonalAccountsPage from "@/pages/PersonalAccountsPage";
 import PersonStatementPage from "@/pages/PersonStatementPage";
 import ExpensesPage from "@/pages/ExpensesPage";
 import ProfitReportPage from "@/pages/ProfitReportPage";
+import QuotationPage from "@/pages/QuotationPage";
+import SalesReturnPage from "@/pages/SalesReturnPage";
+import PurchaseReturnPage from "@/pages/PurchaseReturnPage";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -44,6 +47,9 @@ const App = () => (
             <Route path="/personal-accounts/:id/statement" element={<PersonStatementPage />} />
             <Route path="/expenses" element={<ExpensesPage />} />
             <Route path="/profit-report" element={<ProfitReportPage />} />
+            <Route path="/quotations" element={<QuotationPage />} />
+            <Route path="/sales-return" element={<SalesReturnPage />} />
+            <Route path="/purchase-return" element={<PurchaseReturnPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AppLayout>

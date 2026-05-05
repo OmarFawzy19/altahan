@@ -35,7 +35,23 @@ export default function PurchaseInvoicePage() {
     const product = supplier.products.find(p => p.id === selectedProduct);
     if (!product) return;
     const quantity = Number(qty);
-    setItems(prev => [...prev, { productId: product.id, productName: product.name, quantity, unitPrice: product.purchasePrice, total: quantity * product.purchasePrice }]);
+
+    setItems(prev => {
+      const existingItemIndex = prev.findIndex(item => item.productId === product.id);
+      if (existingItemIndex > -1) {
+        const newItems = [...prev];
+        const existingItem = newItems[existingItemIndex];
+        const newQuantity = existingItem.quantity + quantity;
+        newItems[existingItemIndex] = {
+          ...existingItem,
+          quantity: newQuantity,
+          total: newQuantity * existingItem.unitPrice
+        };
+        return newItems;
+      }
+      return [...prev, { productId: product.id, productName: product.name, quantity, unitPrice: product.purchasePrice, total: quantity * product.purchasePrice }];
+    });
+
     setSelectedProduct(''); setQty('');
   };
 
@@ -61,10 +77,6 @@ export default function PurchaseInvoicePage() {
         paid: paidAmount, remaining: total - paidAmount, status,
         paymentSource,
       });
-
-      if (total - paidAmount > 0) {
-        await SuppliersAPI.update(supplier.id, { balance: supplier.balance + (total - paidAmount) });
-      }
 
       toast.success('تم إنشاء فاتورة الشراء بنجاح');
       setPreviewInvoice(invoice);

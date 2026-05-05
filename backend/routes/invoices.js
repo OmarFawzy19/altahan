@@ -4,8 +4,10 @@ const router = express.Router();
 const ctrl = require('../controllers/invoicesController');
 
 // IMPORTANT: specific paths must come BEFORE /:id to avoid param collision
+router.post('/migrate-snapshots', ctrl.migrateSnapshots);
 router.get('/next-number/:type', ctrl.getNextNumber);
-router.get('/:id/details',      ctrl.getDetails);
+router.get('/:id/details',       ctrl.getDetails);
+router.get('/:id/return-summary', ctrl.getReturnSummary);
 
 router.get('/',        ctrl.list);
 router.post('/',       ctrl.add);

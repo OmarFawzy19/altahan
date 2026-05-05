@@ -9,7 +9,8 @@ function setupDatabase() {
       name TEXT NOT NULL,
       phone TEXT DEFAULT '',
       address TEXT DEFAULT '',
-      balance REAL DEFAULT 0
+      balance REAL DEFAULT 0,
+      opening_balance REAL DEFAULT 0
     );
 
     -- Suppliers
@@ -18,7 +19,8 @@ function setupDatabase() {
       name TEXT NOT NULL,
       phone TEXT DEFAULT '',
       address TEXT DEFAULT '',
-      balance REAL DEFAULT 0
+      balance REAL DEFAULT 0,
+      opening_balance REAL DEFAULT 0
     );
 
     -- Supplier products (raw materials from each supplier)
@@ -130,6 +132,39 @@ function setupDatabase() {
       FOREIGN KEY (person_id) REFERENCES personal_accounts(id) ON DELETE CASCADE
     );
 
+    -- Quotations (عروض الأسعار) — fully isolated, never affects inventory/wallet/profit
+    CREATE TABLE IF NOT EXISTS quotations (
+      id TEXT PRIMARY KEY,
+      number INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      customer_name TEXT NOT NULL DEFAULT '',
+      total REAL DEFAULT 0,
+      subtotal REAL DEFAULT 0,
+      discount REAL DEFAULT 0,
+      note TEXT DEFAULT ''
+    );
+
+    -- Quotation line items
+    CREATE TABLE IF NOT EXISTS quotation_items (
+      id TEXT PRIMARY KEY,
+      quotation_id TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      quantity REAL NOT NULL,
+      unit_price REAL NOT NULL,
+      total REAL NOT NULL,
+      FOREIGN KEY (quotation_id) REFERENCES quotations(id) ON DELETE CASCADE
+    );
+
+    -- Action Logs (Global Undo System)
+    CREATE TABLE IF NOT EXISTS action_logs (
+      id TEXT PRIMARY KEY,
+      action_type TEXT NOT NULL,
+      reference_id TEXT NOT NULL,
+      details_json TEXT,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      is_reversed INTEGER DEFAULT 0
+    );
+
     -- Seed Main Wallet if missing
     INSERT OR IGNORE INTO wallets (id, name, balance, allow_negative, password) 
     VALUES (1, 'Main Wallet', 0, 0, '123456');
@@ -154,19 +189,99 @@ function setupDatabase() {
     // SQLite requires constant defaults for ALTER TABLE ADD COLUMN
     db.exec(`ALTER TABLE expenses ADD COLUMN created_at TEXT DEFAULT NULL`);
     // Copy old 'date' column data to created_at for existing rows
-    try { db.exec(`UPDATE expenses SET created_at = date WHERE created_at IS NULL AND date IS NOT NULL`); } catch(e2) {}
+    try { db.exec(`UPDATE expenses SET created_at = date WHERE created_at IS NULL AND date IS NOT NULL`); } catch (e2) { }
   } catch (e) {
     // Column already exists — ignore
   }
 
-  // Add subtotal and discount columns to invoices if they don't exist
+  // Add subtotal, discount, and total_debt_snapshot columns to invoices if they don't exist
   try {
     db.exec(`ALTER TABLE invoices ADD COLUMN subtotal REAL DEFAULT NULL`);
     db.exec(`ALTER TABLE invoices ADD COLUMN discount REAL DEFAULT 0`);
+    db.exec(`ALTER TABLE invoices ADD COLUMN total_debt_snapshot REAL DEFAULT 0`);
     // For existing invoices, set subtotal = total
     db.exec(`UPDATE invoices SET subtotal = total WHERE subtotal IS NULL`);
   } catch (e) {
+    // Column already exists, try to add total_debt_snapshot just in case it was created without it
+    try { db.exec(`ALTER TABLE invoices ADD COLUMN total_debt_snapshot REAL DEFAULT 0`); } catch(e3) {}
+  }
+
+  // Add opening_balance to customers if it doesn't exist (migration for existing DBs)
+  try {
+    db.exec(`ALTER TABLE customers ADD COLUMN opening_balance REAL DEFAULT 0`);
+  } catch (e) {
     // Column already exists — ignore
+  }
+
+  // Add opening_balance to suppliers if it doesn't exist (migration for existing DBs)
+  try {
+    db.exec(`ALTER TABLE suppliers ADD COLUMN opening_balance REAL DEFAULT 0`);
+  } catch (e) {
+    // Column already exists — ignore
+  }
+
+  // Add subtotal and discount columns to quotations if they don't exist
+  try {
+    db.exec(`ALTER TABLE quotations ADD COLUMN subtotal REAL DEFAULT NULL`);
+    db.exec(`ALTER TABLE quotations ADD COLUMN discount REAL DEFAULT 0`);
+    db.exec(`UPDATE quotations SET subtotal = total WHERE subtotal IS NULL`);
+  } catch (e) { }
+
+  // Add original_invoice_id to invoices if it doesn't exist (links return invoices to originals)
+  try {
+    db.exec(`ALTER TABLE invoices ADD COLUMN original_invoice_id TEXT DEFAULT NULL`);
+  } catch (e) {
+    // Column already exists — ignore
+  }
+
+  // Add paid_from_credit to invoices if it doesn't exist
+  // This stores how much of invoice.paid came from the entity's advance balance (not real cash)
+  try {
+    db.exec(`ALTER TABLE invoices ADD COLUMN paid_from_credit REAL DEFAULT 0`);
+  } catch (e) {
+    // Column already exists — ignore
+  }
+
+  // ── Auto-Migrate Historical Snapshots ──
+  try {
+    const checkNeedsMigration = db.prepare('SELECT COUNT(*) as cnt FROM invoices WHERE (total_debt_snapshot = 0 OR total_debt_snapshot IS NULL) AND status != "مرتجع"').get();
+    if (checkNeedsMigration && checkNeedsMigration.cnt > 0) {
+      console.log('🔄 Detected missing historical debt snapshots. Running transparent database migration...');
+      
+      const customers = db.prepare('SELECT id, opening_balance FROM customers').all();
+      const suppliers = db.prepare('SELECT id, opening_balance FROM suppliers').all();
+      const balances = {};
+      customers.forEach(c => balances[c.id] = c.opening_balance || 0);
+      suppliers.forEach(s => balances[s.id] = s.opening_balance || 0);
+
+      const invoices = db.prepare('SELECT id, type, date, entity_id, remaining, status, total_debt_snapshot FROM invoices WHERE status != "مرتجع"').all();
+      const payments = db.prepare('SELECT id, date, entity_id, amount FROM payments').all();
+      const timeline = [];
+      
+      invoices.forEach(inv => timeline.push({ event: 'invoice', date: new Date(inv.date).getTime(), ...inv }));
+      payments.forEach(pay => timeline.push({ event: 'payment', date: new Date(pay.date).getTime(), ...pay }));
+      timeline.sort((a, b) => a.date - b.date);
+
+      let updatedCount = 0;
+      const updateSnapshot = db.prepare('UPDATE invoices SET total_debt_snapshot = ? WHERE id = ?');
+
+      db.transaction(() => {
+        for (const item of timeline) {
+          if (item.event === 'invoice') {
+            balances[item.entity_id] = (balances[item.entity_id] || 0) + item.remaining;
+            if (!item.total_debt_snapshot || item.total_debt_snapshot === 0) {
+              updateSnapshot.run(balances[item.entity_id], item.id);
+              updatedCount++;
+            }
+          } else if (item.event === 'payment') {
+            balances[item.entity_id] = (balances[item.entity_id] || 0) - item.amount;
+          }
+        }
+      })();
+      console.log(`✅ Fixed historical snapshots for ${updatedCount} old invoices.`);
+    }
+  } catch (e) {
+    console.error('Failed to run snapshot migration inside setup:', e.message);
   }
 
   console.log('✅ Database tables initialized');

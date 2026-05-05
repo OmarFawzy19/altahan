@@ -8,8 +8,8 @@ declare global {
   }
 }
 
-const BASE = typeof window !== "undefined" && window.API_URL 
-  ? window.API_URL 
+const BASE = typeof window !== "undefined" && window.API_URL
+  ? window.API_URL
   : "http://localhost:3001/api";
 
 async function req<T>(path: string, options?: RequestInit): Promise<T> {
@@ -68,22 +68,24 @@ export const InventoryAPI = {
 
 // ── Invoices ───────────────────────────────────────────────────────────────
 export const InvoicesAPI = {
-  list: (filter?: DateFilter) => {
+  list: (filter?: DateFilter & { entityId?: string }) => {
     const params = new URLSearchParams();
     buildDateParams(params, filter);
+    if (filter?.entityId) params.append('entityId', filter.entityId);
     const qs = params.toString() ? `?${params.toString()}` : '';
     return req<Invoice[]>(`/invoices${qs}`);
   },
   getNextNumber: (type: "sale" | "purchase") => req<{ number: number }>(`/invoices/next-number/${type}`),
   getDetails: (id: string) => req<Invoice & { totalDebt: number }>(`/invoices/${id}/details`),
+  getReturnSummary: (id: string) => req<ReturnSummary>(`/invoices/${id}/return-summary`),
   add: (data: Omit<Invoice, "id">) => req<Invoice>("/invoices", { method: "POST", body: JSON.stringify(data) }),
   delete: (id: string) => req<void>(`/invoices/${id}`, { method: "DELETE" }),
 };
 
 // ── Payments ───────────────────────────────────────────────────────────────
-export interface PaymentsFilter { 
-  sort?: 'desc' | 'asc'; 
-  clientId?: string; 
+export interface PaymentsFilter {
+  sort?: 'desc' | 'asc';
+  clientId?: string;
   supplierId?: string;
   period?: string;
   from?: string;
@@ -99,11 +101,12 @@ export const PaymentsAPI = {
     if (params?.period) queryParams.append('period', params.period);
     if (params?.from) queryParams.append('from', params.from);
     if (params?.to) queryParams.append('to', params.to);
-    
+
     const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
     return req<Payment[]>(`/payments${queryString}`);
   },
   add: (data: Omit<Payment, "id">) => req<Payment>("/payments", { method: "POST", body: JSON.stringify(data) }),
+  remove: (id: string) => req<{ success: boolean; message: string }>(`/payments/${id}`, { method: "DELETE" }),
 };
 
 // ── Wallet ─────────────────────────────────────────────────────────────────
@@ -199,12 +202,14 @@ export const ProfitAPI = {
 // ── Types ──────────────────────────────────────────────────────────────────
 export interface Customer {
   id: string; name: string; phone: string; address: string; balance: number;
+  opening_balance: number;
 }
 export interface SupplierProduct {
   id: string; name: string; purchasePrice: number;
 }
 export interface Supplier {
   id: string; name: string; phone: string; address: string; balance: number; products: SupplierProduct[];
+  opening_balance: number;
 }
 export interface InventoryItem {
   id: string; name: string; quantity: number; purchasePrice: number; salePrice: number;
@@ -216,8 +221,9 @@ export interface Invoice {
   id: string; number: number; type: "sale" | "purchase"; date: string;
   entityId: string; entityName: string; items: InvoiceItem[];
   total: number; subtotal: number; discount: number;
-  paid: number; remaining: number; status: string;
+  paid: number; paidFromCredit: number; remaining: number; status: string;
   paymentSource?: "wallet" | "external";
+  originalInvoiceId?: string | null;
 }
 export interface Payment {
   id: string; date: string; entityType: "customer" | "supplier";
@@ -255,6 +261,25 @@ export interface WalletTransaction {
   id: string; wallet_id: number; type: string; amount: number;
   source: string; reference_id?: string; created_at: string;
 }
+
+// ── Return Summary ─────────────────────────────────────────────────────────
+export interface ReturnSummaryItem {
+  productId: string;
+  productName: string;
+  originalQty: number;
+  returnedQty: number;
+  maxReturnable: number;
+  unitPrice: number;       // full pre-discount price
+  effectivePrice: number;  // actual price paid (after proportional discount)
+  total: number;
+}
+export interface ReturnSummary {
+  invoiceId: string;
+  invoiceNumber: number;
+  discountRatio: number;
+  isFullyReturned: boolean;
+  items: ReturnSummaryItem[];
+}
 export interface PersonalAccount {
   id: string; name: string; balance: number;
 }
@@ -272,3 +297,45 @@ export interface PersonalStatement {
   startBalance: number;
   transactions: PersonalTransactionEntry[];
 }
+
+// ── Quotation Types ────────────────────────────────────────────────────────
+export interface QuotationItem {
+  id?: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+}
+export interface Quotation {
+  id: string;
+  number: number;
+  date: string;
+  customer_name: string;
+  total: number;
+  subtotal: number;
+  discount: number;
+  note: string;
+  items: QuotationItem[];
+}
+
+// ── Quotations API ─────────────────────────────────────────────────────────
+export const QuotationsAPI = {
+  list: () => req<Quotation[]>('/quotations'),
+  add: (data: { customer_name?: string; items: QuotationItem[]; note?: string; subtotal?: number; discount?: number }) =>
+    req<Quotation>('/quotations', { method: 'POST', body: JSON.stringify(data) }),
+  delete: (id: string) => req<void>(`/quotations/${id}`, { method: 'DELETE' }),
+};
+
+// ── Action Logs (Global Undo) ──────────────────────────────────────────────
+export interface ActionLog {
+  hasAction: boolean;
+  id?: string;
+  action_type?: 'sale' | 'purchase' | 'expense' | 'payment' | 'personal_deposit' | 'personal_withdraw';
+  reference_id?: string;
+  created_at?: string;
+}
+
+export const ActionLogsAPI = {
+  getLast: () => req<ActionLog>('/action-logs/last'),
+  undo: () => req<{ success: boolean; message: string }>('/action-logs/undo', { method: 'POST' }),
+};

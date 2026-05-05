@@ -56,12 +56,13 @@ exports.report = (req, res) => {
 
     // ── Per-product SALES aggregation ──
     // Gets: product_name, total_qty_sold, total_sell_revenue
+    // Sales query: returns (status='مرتجع') are subtracted automatically
     const salesQuery = `
       SELECT 
         ii.product_id,
         ii.product_name,
-        SUM(ii.quantity) AS total_qty_sold,
-        SUM(ii.total * (CASE WHEN i.subtotal > 0 THEN i.total * 1.0 / i.subtotal ELSE 1 END)) AS total_sell_revenue
+        SUM(ii.quantity * (CASE WHEN i.status = 'مرتجع' THEN -1 ELSE 1 END)) AS total_qty_sold,
+        SUM(ii.total * (CASE WHEN i.subtotal > 0 THEN i.total * 1.0 / i.subtotal ELSE 1 END) * (CASE WHEN i.status = 'مرتجع' THEN -1 ELSE 1 END)) AS total_sell_revenue
       FROM invoice_items ii
       JOIN invoices i ON ii.invoice_id = i.id
       WHERE i.type = 'sale' ${invoiceDateClause}
@@ -69,31 +70,7 @@ exports.report = (req, res) => {
     `;
     const salesRows = db.prepare(salesQuery).all(...dateParams);
 
-    // ── Per-product average PURCHASE price ──
-    // We compute the weighted average purchase price for each product across all time
-    const purchaseQuery = `
-      SELECT 
-        ii.product_id,
-        SUM(ii.quantity) AS total_qty_purchased,
-        SUM(ii.total * (CASE WHEN i.subtotal > 0 THEN i.total * 1.0 / i.subtotal ELSE 1 END)) AS total_purchase_cost
-      FROM invoice_items ii
-      JOIN invoices i ON ii.invoice_id = i.id
-      WHERE i.type = 'purchase'
-      GROUP BY ii.product_id
-    `;
-    const purchaseRows = db.prepare(purchaseQuery).all();
-
-    // Build purchase lookup  
-    const purchaseMap = {};
-    for (const row of purchaseRows) {
-      purchaseMap[row.product_id] = {
-        totalQtyPurchased: row.total_qty_purchased,
-        totalPurchaseCost: row.total_purchase_cost,
-        avgPurchasePrice: row.total_qty_purchased > 0 ? row.total_purchase_cost / row.total_qty_purchased : 0,
-      };
-    }
-
-    // ── Inventory Fallback for purchase_price ──
+    // ── Purchase price from inventory (manual entry only) ──
     const inventoryRows = db.prepare('SELECT id, purchase_price FROM inventory').all();
     const inventoryMap = {};
     for (const row of inventoryRows) {
@@ -105,14 +82,7 @@ exports.report = (req, res) => {
     let grandTotalCost = 0;
 
     const products = salesRows.map(sale => {
-      const purchase = purchaseMap[sale.product_id];
-      let avgBuyPrice = 0;
-
-      if (purchase && purchase.totalQtyPurchased > 0) {
-        avgBuyPrice = purchase.totalPurchaseCost / purchase.totalQtyPurchased;
-      } else if (inventoryMap[sale.product_id]) {
-        avgBuyPrice = inventoryMap[sale.product_id];
-      }
+      const avgBuyPrice = inventoryMap[sale.product_id] || 0;
       
       const estimatedCost = avgBuyPrice * sale.total_qty_sold;
       const profit = sale.total_sell_revenue - estimatedCost;

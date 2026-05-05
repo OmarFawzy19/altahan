@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { formatCurrency, formatDate, getStatusColor } from '@/lib/formatters';
-import { Search, FileText, CalendarDays, RotateCcw } from 'lucide-react';
+import { Search, FileText, CalendarDays, RotateCcw, Trash2 } from 'lucide-react';
 import InvoicePreview from '@/components/InvoicePreview';
 
 type PeriodPreset = 'last_month' | 'last_3_months' | 'last_6_months';
@@ -51,6 +51,20 @@ export default function InvoicesPage() {
     setActivePeriod('all');
     setDateFrom('');
     setDateTo('');
+  };
+
+  const handleDeleteInvoice = async (e: React.MouseEvent, inv: Invoice) => {
+    e.stopPropagation();
+    const typeLabel = inv.status === 'مرتجع'
+      ? (inv.type === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات')
+      : (inv.type === 'sale' ? 'فاتورة بيع' : 'فاتورة شراء');
+    if (!confirm(`حذف ${typeLabel} #${inv.number} — ${inv.entityName}\nالمبلغ: ${inv.total.toLocaleString()} ج.\n\nسيتم عكس جميع آثارها (المحفظة • الرصيد • المخزون). هل أنت متأكد؟`)) return;
+    try {
+      await InvoicesAPI.delete(inv.id);
+      await loadInvoices();
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء الحذف');
+    }
   };
 
   const periodButtons: { key: PeriodPreset | 'all'; label: string }[] = [
@@ -145,18 +159,40 @@ export default function InvoicesPage() {
                 <th className="text-right py-3 px-4 text-muted-foreground font-medium">المدفوع</th>
                 <th className="text-right py-3 px-4 text-muted-foreground font-medium">الباقي</th>
                 <th className="text-right py-3 px-4 text-muted-foreground font-medium">الحالة</th>
+                <th className="py-3 px-4"></th>
               </tr></thead>
               <tbody>
                 {filtered.map(inv => (
                   <tr key={inv.id} onClick={() => setPreviewInvoice(inv)} className="border-b border-border/50 hover:bg-muted/30 cursor-pointer transition-colors">
                     <td className="py-3 px-4 font-medium">{inv.number}</td>
-                    <td className="py-3 px-4"><Badge variant={inv.type === 'sale' ? 'default' : 'secondary'}>{inv.type === 'sale' ? 'بيع' : 'شراء'}</Badge></td>
+                    <td className="py-3 px-4">
+                      {inv.status === 'مرتجع' ? (
+                        <Badge variant="outline" className="border-orange-400 text-orange-600">
+                          {inv.type === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات'}
+                        </Badge>
+                      ) : (
+                        <Badge variant={inv.type === 'sale' ? 'default' : 'secondary'}>
+                          {inv.type === 'sale' ? 'بيع' : 'شراء'}
+                        </Badge>
+                      )}
+                    </td>
                     <td className="py-3 px-4">{inv.entityName}</td>
                     <td className="py-3 px-4 text-muted-foreground">{formatDate(inv.date)}</td>
                     <td className="py-3 px-4">{formatCurrency(inv.total)}</td>
                     <td className="py-3 px-4">{formatCurrency(inv.paid)}</td>
                     <td className="py-3 px-4 font-medium text-destructive">{formatCurrency(inv.remaining)}</td>
                     <td className="py-3 px-4"><span className={`text-xs px-2 py-1 rounded-full font-medium ${getStatusColor(inv.status)}`}>{inv.status}</span></td>
+                    <td className="py-2 px-3" onClick={e => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        onClick={(e) => handleDeleteInvoice(e, inv)}
+                        title="حذف الفاتورة"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

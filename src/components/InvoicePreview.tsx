@@ -193,7 +193,9 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
                 <img src={logoImage} alt="FOX Logo" style={{ height: 160, objectFit: 'contain', margin: '0 auto' }} />
 
                 <div style={{ fontSize: 16, color: '#666', marginTop: 8 }}>
-                  {invoice.type === 'purchase' ? 'فاتورة شراء' : 'فاتورة بيع'}
+                  {invoice.status === 'مرتجع'
+                    ? (invoice.type === 'purchase' ? 'فاتورة مرتجع مشتريات' : 'فاتورة مرتجع مبيعات')
+                    : (invoice.type === 'purchase' ? 'فاتورة شراء' : 'فاتورة بيع')}
                 </div>
               </div>
 

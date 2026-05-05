@@ -150,6 +150,9 @@ exports.add = (req, res) => {
 
       // Deduct from Main Wallet
       walletController.updateBalance(1, -amount, 'out', 'expense', id, `مصروف: ${category}`);
+
+      // Log action for Undo System
+      db.prepare('INSERT INTO action_logs (id, action_type, reference_id) VALUES (?, ?, ?)').run(uuidv4(), 'expense', id);
     });
 
     addExpenseTx();
@@ -165,9 +168,19 @@ exports.add = (req, res) => {
 // DELETE /api/expenses/:id
 exports.remove = (req, res) => {
   try {
-    const info = db.prepare('DELETE FROM expenses WHERE id = ?').run(req.params.id);
-    if (info.changes === 0) return res.status(404).json({ error: 'المصروف غير موجود' });
-    res.json({ success: true });
+    const expense = db.prepare('SELECT * FROM expenses WHERE id = ?').get(req.params.id);
+    if (!expense) return res.status(404).json({ error: 'المصروف غير موجود' });
+
+    db.transaction(() => {
+      // Reverse wallet: return the money that was deducted
+      walletController.updateBalance(1, expense.amount, 'in', 'expense', expense.id, `عكس مصروف: ${expense.category}`);
+      // Remove action log if exists
+      db.prepare('DELETE FROM action_logs WHERE reference_id = ?').run(expense.id);
+      // Delete the expense
+      db.prepare('DELETE FROM expenses WHERE id = ?').run(expense.id);
+    })();
+
+    res.json({ success: true, message: 'تم حذف المصروف وإعادة المبلغ للمحفظة' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

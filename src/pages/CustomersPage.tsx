@@ -19,6 +19,7 @@ export default function CustomersPage() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [openingBalance, setOpeningBalance] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -27,14 +28,14 @@ export default function CustomersPage() {
   };
   useEffect(() => { load(); }, []);
 
-  const resetForm = () => { setName(''); setPhone(''); setAddress(''); setEditingId(null); };
+  const resetForm = () => { setName(''); setPhone(''); setAddress(''); setOpeningBalance(''); setEditingId(null); };
 
   const handleSave = async () => {
     if (!name.trim()) return;
     if (editingId) {
       await CustomersAPI.update(editingId, { name, phone, address });
     } else {
-      await CustomersAPI.add({ name, phone, address });
+      await CustomersAPI.add({ name, phone, address, opening_balance: Number(openingBalance) || 0 } as any);
     }
     await load();
     resetForm();
@@ -67,6 +68,9 @@ export default function CustomersPage() {
               <div><Label>اسم العميل</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="اسم العميل" /></div>
               <div><Label>رقم الهاتف</Label><Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="رقم الهاتف" /></div>
               <div><Label>العنوان</Label><Input value={address} onChange={e => setAddress(e.target.value)} placeholder="العنوان" /></div>
+              {!editingId && (
+                <div><Label>رصيد سابق</Label><Input type="number" value={openingBalance} onChange={e => setOpeningBalance(e.target.value)} placeholder="0" min="0" /></div>
+              )}
               <Button onClick={handleSave} className="w-full">{editingId ? 'حفظ التعديلات' : 'إضافة العميل'}</Button>
             </div>
           </DialogContent>
@@ -91,7 +95,12 @@ export default function CustomersPage() {
                     <h3 className="font-bold text-lg text-foreground">{c.name}</h3>
                     <p className="text-sm text-muted-foreground">{c.phone} • {c.address}</p>
                     <p className="text-sm mt-2">
-                      الرصيد (دين): <span className="font-bold text-destructive">{formatCurrency(c.balance)}</span>
+                      {c.balance > 0 
+                        ? <>ليا فلوس: <span className="font-bold text-destructive">{formatCurrency(c.balance)}</span></>
+                        : c.balance < 0
+                          ? <>عليا فلوس: <span className="font-bold text-green-600">{formatCurrency(Math.abs(c.balance))}</span></>
+                          : <>الرصيد: <span className="font-bold">{formatCurrency(0)}</span></>
+                      }
                     </p>
                   </div>
                   <div className="flex gap-2" onClick={e => e.stopPropagation()}>

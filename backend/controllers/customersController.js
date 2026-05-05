@@ -26,13 +26,16 @@ exports.getById = (req, res) => {
 // POST /api/customers
 exports.add = (req, res) => {
   try {
-    const { name, phone = '', address = '' } = req.body;
+    const { name, phone = '', address = '', opening_balance = 0 } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: 'Name is required' });
 
     const id = uuidv4();
+    const ob = Number(opening_balance) || 0;
     db.prepare(
-      'INSERT INTO customers (id, name, phone, address, balance) VALUES (?, ?, ?, ?, 0)'
-    ).run(id, name.trim(), phone, address);
+      'INSERT INTO customers (id, name, phone, address, balance, opening_balance) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(id, name.trim(), phone, address, ob, ob); // balance starts = opening_balance
+
+    console.log('[Customer.add]', { name: name.trim(), opening_balance: ob, initial_balance: ob });
 
     const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
     res.status(201).json(customer);

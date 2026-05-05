@@ -19,6 +19,7 @@ export default function SalesInvoicePage() {
   const [qty, setQty] = useState('');
   const [paid, setPaid] = useState('');
   const [discount, setDiscount] = useState('');
+  const [creditUsed, setCreditUsed] = useState(0);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
 
   useEffect(() => {
@@ -27,20 +28,43 @@ export default function SalesInvoicePage() {
   }, []);
 
   const customer = useMemo(() => customers.find(c => c.id === customerId), [customers, customerId]);
-  const availableProducts = inventory.filter(i => i.quantity > 0);
+  const availableProducts = useMemo(() => {
+    return inventory.map(p => {
+      const reserved_quantity = items.filter(i => i.productId === p.id).reduce((sum, i) => sum + i.quantity, 0);
+      const available_stock = Math.max(0, p.quantity - reserved_quantity);
+      return { ...p, available_stock, stock: p.quantity };
+    }).filter(p => p.stock > 0);
+  }, [inventory, items]);
   const subtotal = useMemo(() => items.reduce((sum, i) => sum + i.total, 0), [items]);
   const discountPercent = Math.min(100, Math.max(0, Number(discount) || 0));
   const discountAmount = subtotal * (discountPercent / 100);
   const total = subtotal - discountAmount;
-  const remaining = total - (Number(paid) || 0);
+  const remaining = total - (Number(paid) || 0) - creditUsed;
+  const availableCredit = customer && customer.balance < 0 ? Math.abs(customer.balance) : 0;
 
   const addItemToInvoice = () => {
     if (!selectedProduct || !qty) return;
-    const product = inventory.find(p => p.id === selectedProduct);
+    const product = availableProducts.find(p => p.id === selectedProduct);
     if (!product) return;
     const quantity = Number(qty);
-    if (quantity > product.quantity) { toast.error(`الكمية المتاحة: ${product.quantity}`); return; }
-    setItems(prev => [...prev, { productId: product.id, productName: product.name, quantity, unitPrice: product.salePrice, total: quantity * product.salePrice }]);
+    if (quantity > product.available_stock) { toast.error(`الكمية المتاحة: ${product.available_stock}`); return; }
+    
+    setItems(prev => {
+      const existingItemIndex = prev.findIndex(item => item.productId === product.id);
+      if (existingItemIndex > -1) {
+        const newItems = [...prev];
+        const existingItem = newItems[existingItemIndex];
+        const newQuantity = existingItem.quantity + quantity;
+        newItems[existingItemIndex] = {
+          ...existingItem,
+          quantity: newQuantity,
+          total: newQuantity * existingItem.unitPrice
+        };
+        return newItems;
+      }
+      return [...prev, { productId: product.id, productName: product.name, quantity, unitPrice: product.salePrice, total: quantity * product.salePrice }];
+    });
+
     setSelectedProduct(''); setQty('');
   };
 
@@ -55,7 +79,7 @@ export default function SalesInvoicePage() {
     }
 
     try {
-      const paidAmount = Number(paid) || 0;
+      const paidAmount = (Number(paid) || 0) + creditUsed;
       const status = getPaymentStatus(paidAmount, total);
       const { number } = await InvoicesAPI.getNextNumber('sale');
 
@@ -64,19 +88,12 @@ export default function SalesInvoicePage() {
         entityId: customer.id, entityName: customer.name,
         items, total, subtotal, discount: discountAmount,
         paid: paidAmount, remaining: total - paidAmount, status,
-      });
-
-      // Deduct stock
-      await InventoryAPI.deductStock(items.map(i => ({ productId: i.productId, quantity: i.quantity })));
-
-      // Update customer balance if remaining > 0
-      if (total - paidAmount > 0) {
-        await CustomersAPI.update(customer.id, { balance: customer.balance + (total - paidAmount) });
-      }
+        paidFromCredit: creditUsed,
+      } as any);
 
       toast.success('تم إنشاء فاتورة البيع بنجاح');
       setPreviewInvoice(invoice);
-      setCustomerId(''); setItems([]); setPaid(''); setDiscount('');
+      setCustomerId(''); setItems([]); setPaid(''); setDiscount(''); setCreditUsed(0);
       InventoryAPI.list().then(setInventory);
       CustomersAPI.list().then(setCustomers);
     } catch (err: any) {
@@ -91,7 +108,7 @@ export default function SalesInvoicePage() {
         <CardContent className="p-6 space-y-6">
           <div>
             <Label>اختر العميل</Label>
-            <Select value={customerId} onValueChange={v => { setCustomerId(v); setItems([]); }}>
+            <Select value={customerId} onValueChange={v => { setCustomerId(v); setItems([]); setCreditUsed(0); }}>
               <SelectTrigger><SelectValue placeholder="اختر العميل" /></SelectTrigger>
               <SelectContent>
                 {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -107,7 +124,7 @@ export default function SalesInvoicePage() {
                   <Select value={selectedProduct} onValueChange={setSelectedProduct}>
                     <SelectTrigger className="flex-1"><SelectValue placeholder="اختر المنتج" /></SelectTrigger>
                     <SelectContent>
-                      {availableProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name} (متاح: {p.quantity}) - {formatCurrency(p.salePrice)}</SelectItem>)}
+                      {availableProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name} (المتاح: {p.available_stock} | المخزون: {p.stock}) - {formatCurrency(p.salePrice)}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Input value={qty} onChange={e => setQty(e.target.value)} type="number" placeholder="الكمية" className="w-24" />
@@ -148,7 +165,32 @@ export default function SalesInvoicePage() {
                 </div>
                 {discountAmount > 0 && <div className="flex justify-between text-sm text-muted-foreground"><span>الخصم ({discountPercent}%)</span><span>- {formatCurrency(discountAmount)}</span></div>}
                 <div className="flex justify-between text-lg font-bold"><span>الإجمالي</span><span>{formatCurrency(total)}</span></div>
-                <div><Label>المدفوع (ج.م)</Label><Input value={paid} onChange={e => setPaid(e.target.value)} type="number" placeholder="0" /></div>
+                <div><Label>المدفوع كاش (ج.م)</Label><Input value={paid} onChange={e => setPaid(e.target.value)} type="number" placeholder="0" /></div>
+                {availableCredit > 0 && (
+                  <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg p-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-green-700 dark:text-green-400">رصيد متاح للعميل: {formatCurrency(availableCredit)}</p>
+                        {creditUsed > 0 && <p className="text-xs text-green-600 dark:text-green-500 mt-1">سيتم خصم {formatCurrency(creditUsed)} من رصيده</p>}
+                      </div>
+                      <Button 
+                        type="button" 
+                        variant={creditUsed > 0 ? "destructive" : "default"}
+                        size="sm"
+                        onClick={() => {
+                          if (creditUsed > 0) {
+                            setCreditUsed(0);
+                          } else {
+                            const maxUsable = Math.min(availableCredit, total - (Number(paid) || 0));
+                            setCreditUsed(Math.max(0, maxUsable));
+                          }
+                        }}
+                      >
+                        {creditUsed > 0 ? 'إلغاء' : 'استخدم من الرصيد'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <div className="flex justify-between text-lg font-bold text-destructive"><span>الباقي</span><span>{formatCurrency(Math.max(0, remaining))}</span></div>
                 <Button onClick={handleSubmit} className="w-full" size="lg">إنشاء الفاتورة</Button>
               </div>

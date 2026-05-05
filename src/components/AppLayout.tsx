@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Truck, Package, FileText, CreditCard, Menu, X, Wallet, ClipboardList, ChevronRight, ChevronLeft, Users2, Receipt, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Users, Truck, Package, FileText, CreditCard, Menu, X, Wallet, ClipboardList, ChevronRight, ChevronLeft, Users2, Receipt, BarChart3, FileSearch, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 const navItems = [
   { path: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
@@ -10,12 +11,15 @@ const navItems = [
   { path: '/inventory', label: 'المخزن', icon: Package },
   { path: '/purchase-invoice', label: 'فاتورة شراء', icon: FileText },
   { path: '/sales-invoice', label: 'فاتورة بيع', icon: FileText },
+  { path: '/sales-return', label: 'مرتجع مبيعات', icon: Undo2 },
+  { path: '/purchase-return', label: 'مرتجع مشتريات', icon: Undo2 },
   { path: '/payments', label: 'التحصيل والسداد', icon: CreditCard },
   { path: '/wallet', label: 'المحفظة', icon: Wallet },
   { path: '/invoices', label: 'سجل الفواتير', icon: ClipboardList },
   { path: '/personal-accounts', label: 'الحسابات الشخصية', icon: Users2 },
   { path: '/expenses', label: 'المصروفات', icon: Receipt },
   { path: '/profit-report', label: 'تقرير الأرباح', icon: BarChart3 },
+  { path: '/quotations', label: 'عرض سعر', icon: FileSearch },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -26,6 +30,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     localStorage.setItem('sidebar_collapsed', String(collapsed));
   }, [collapsed]);
+
 
   return (
     <div className="min-h-screen flex">
@@ -58,7 +63,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <X className="w-5 h-5" />
           </button>
         </div>
-        <nav className="p-4 space-y-1">
+        <nav className="p-4 space-y-1 flex-1 overflow-y-auto custom-scrollbar">
           {navItems.map(item => (
             <Link
               key={item.path}

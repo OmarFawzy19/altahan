@@ -39,25 +39,28 @@ exports.getById = (req, res) => {
 // POST /api/suppliers
 exports.add = (req, res) => {
   try {
-    const { name, phone = '', address = '', products = [] } = req.body;
+    const { name, phone = '', address = '', products = [], opening_balance = 0 } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: 'Name is required' });
 
     const id = uuidv4();
+    const ob = Number(opening_balance) || 0;
 
     const insertSupplier = db.prepare(
-      'INSERT INTO suppliers (id, name, phone, address, balance) VALUES (?, ?, ?, ?, 0)'
+      'INSERT INTO suppliers (id, name, phone, address, balance, opening_balance) VALUES (?, ?, ?, ?, ?, ?)'
     );
     const insertProduct = db.prepare(
       'INSERT INTO supplier_products (id, supplier_id, name, purchase_price) VALUES (?, ?, ?, ?)'
     );
 
     const addSupplierTx = db.transaction(() => {
-      insertSupplier.run(id, name.trim(), phone, address);
+      insertSupplier.run(id, name.trim(), phone, address, ob, ob); // balance starts = opening_balance
       for (const p of products) {
         insertProduct.run(p.id || uuidv4(), id, p.name, p.purchasePrice ?? p.purchase_price ?? 0);
       }
     });
     addSupplierTx();
+
+    console.log('[Supplier.add]', { name: name.trim(), opening_balance: ob, initial_balance: ob });
 
     const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(id);
     res.status(201).json(withProducts(supplier));

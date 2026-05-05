@@ -60,20 +60,18 @@ export default function PaymentsPage() {
   };
   useEffect(() => { load(); }, [sortOrder, filterType, filterEntityId, activePeriod, dateFrom, dateTo]);
 
-  const entities = entityType === 'customer' ? customers.filter(c => c.balance > 0) : suppliers.filter(s => s.balance > 0);
+  const entities = entityType === 'customer' ? customers : suppliers;
   const selectedEntity = entityType === 'customer' ? customers.find(c => c.id === entityId) : suppliers.find(s => s.id === entityId);
 
   const handlePayment = async () => {
     const amt = Number(amount);
     if (!entityId || !amt || amt <= 0) { toast.error('يرجى إدخال بيانات صحيحة'); return; }
-    if (!selectedEntity || amt > selectedEntity.balance) { toast.error('المبلغ أكبر من الرصيد المستحق'); return; }
+    if (!selectedEntity) { toast.error('يرجى اختيار العميل أو المورد'); return; }
 
     if (entityType === 'customer') {
-      await CustomersAPI.update(entityId, { balance: selectedEntity.balance - amt });
       await PaymentsAPI.add({ date: new Date().toISOString(), entityType: 'customer', entityId, entityName: selectedEntity.name, amount: amt, note, paymentSource: 'wallet' });
       toast.success(`تم تسجيل تحصيل ${formatCurrency(amt)} من ${selectedEntity.name}`);
     } else {
-      await SuppliersAPI.update(entityId, { balance: selectedEntity.balance - amt });
       await PaymentsAPI.add({ date: new Date().toISOString(), entityType: 'supplier', entityId, entityName: selectedEntity.name, amount: amt, note, paymentSource });
       toast.success(`تم تسجيل سداد ${formatCurrency(amt)} إلى ${selectedEntity.name}`);
     }
@@ -113,11 +111,20 @@ export default function PaymentsPage() {
               <Select value={entityId} onValueChange={setEntityId}>
                 <SelectTrigger><SelectValue placeholder="اختر..." /></SelectTrigger>
                 <SelectContent>
-                  {entities.map(e => <SelectItem key={e.id} value={e.id}>{e.name} - رصيد: {formatCurrency(e.balance)}</SelectItem>)}
+                  {entities.map(e => <SelectItem key={e.id} value={e.id}>{e.name} - {e.balance > 0 ? `ليا: ${formatCurrency(e.balance)}` : e.balance < 0 ? `عليا: ${formatCurrency(Math.abs(e.balance))}` : formatCurrency(0)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            {selectedEntity && <p className="text-sm text-muted-foreground">الرصيد المستحق: <span className="font-bold text-destructive">{formatCurrency(selectedEntity.balance)}</span></p>}
+            {selectedEntity && (
+              <p className="text-sm text-muted-foreground">
+                {selectedEntity.balance > 0 
+                  ? <>الرصيد (ليا فلوس): <span className="font-bold text-destructive">{formatCurrency(selectedEntity.balance)}</span></>
+                  : selectedEntity.balance < 0
+                    ? <>رصيد مقدم (عليا فلوس): <span className="font-bold text-green-600">{formatCurrency(Math.abs(selectedEntity.balance))}</span></>
+                    : <>الرصيد: <span className="font-bold">{formatCurrency(0)}</span></>
+                }
+              </p>
+            )}
 
             {/* Payment Source — only for suppliers */}
             {entityType === 'supplier' && (

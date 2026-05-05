@@ -22,6 +22,7 @@ export default function SuppliersPage() {
   const [products, setProducts] = useState<SupplierProduct[]>([]);
   const [prodName, setProdName] = useState('');
   const [prodPrice, setProdPrice] = useState('');
+  const [openingBalance, setOpeningBalance] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -31,7 +32,7 @@ export default function SuppliersPage() {
   useEffect(() => { load(); }, []);
 
   const resetForm = () => {
-    setName(''); setPhone(''); setAddress(''); setProducts([]); setProdName(''); setProdPrice('');
+    setName(''); setPhone(''); setAddress(''); setProducts([]); setProdName(''); setProdPrice(''); setOpeningBalance('');
     setEditingId(null);
   };
 
@@ -40,7 +41,7 @@ export default function SuppliersPage() {
     if (editingId) {
       await SuppliersAPI.update(editingId, { name, phone, address, products });
     } else {
-      await SuppliersAPI.add({ name, phone, address, products });
+      await SuppliersAPI.add({ name, phone, address, products, opening_balance: Number(openingBalance) || 0 } as any);
     }
     await load();
     resetForm();
@@ -80,6 +81,9 @@ export default function SuppliersPage() {
               <div><Label>اسم المورد</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="اسم المورد" /></div>
               <div><Label>رقم الهاتف</Label><Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="رقم الهاتف" /></div>
               <div><Label>العنوان</Label><Input value={address} onChange={e => setAddress(e.target.value)} placeholder="العنوان" /></div>
+              {!editingId && (
+                <div><Label>رصيد سابق</Label><Input type="number" value={openingBalance} onChange={e => setOpeningBalance(e.target.value)} placeholder="0" min="0" /></div>
+              )}
               <div className="border-t border-border pt-4">
                 <Label className="text-base font-semibold">المنتجات (مواد خام)</Label>
                 <div className="flex gap-2 mt-2">
@@ -126,7 +130,12 @@ export default function SuppliersPage() {
                       <span className="text-sm text-muted-foreground">{s.products.length} منتج</span>
                     </div>
                     <p className="text-sm mt-2">
-                      الرصيد (دين): <span className="font-bold text-destructive">{formatCurrency(s.balance)}</span>
+                      {s.balance > 0 
+                        ? <>عليا فلوس: <span className="font-bold text-destructive">{formatCurrency(s.balance)}</span></>
+                        : s.balance < 0
+                          ? <>ليا فلوس: <span className="font-bold text-green-600">{formatCurrency(Math.abs(s.balance))}</span></>
+                          : <>الرصيد: <span className="font-bold">{formatCurrency(0)}</span></>
+                      }
                     </p>
                   </div>
                   <div className="flex gap-2" onClick={e => e.stopPropagation()}>

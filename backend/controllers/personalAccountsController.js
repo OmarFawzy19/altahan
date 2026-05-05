@@ -93,6 +93,9 @@ exports.deposit = (req, res) => {
         INSERT INTO personal_transactions (id, person_id, type, amount, note, date)
         VALUES (?, ?, 'deposit', ?, ?, ?)
       `).run(txId, personId, amount, note || null, txDate);
+
+      // Log action for Undo System
+      db.prepare('INSERT INTO action_logs (id, action_type, reference_id) VALUES (?, ?, ?)').run(uuidv4(), 'personal_deposit', txId);
     });
 
     depositTx();
@@ -131,6 +134,9 @@ exports.withdraw = (req, res) => {
         INSERT INTO personal_transactions (id, person_id, type, amount, note, date)
         VALUES (?, ?, 'withdrawal', ?, ?, ?)
       `).run(txId, personId, amount, note || null, txDate);
+
+      // Log action for Undo System
+      db.prepare('INSERT INTO action_logs (id, action_type, reference_id) VALUES (?, ?, ?)').run(uuidv4(), 'personal_withdraw', txId);
     });
 
     withdrawTx();

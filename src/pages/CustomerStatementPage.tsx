@@ -5,16 +5,19 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { ArrowRight, Printer } from 'lucide-react';
+import { ArrowRight, Printer, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface StatementEntry {
   date: string;
   type: 'invoice' | 'payment';
+  isReturn?: boolean;
   invoiceNumber?: number;
   total: number;
   paid: number;
+  paidFromCredit: number;
   remaining: number;
+  paymentId?: string;
 }
 
 export default function CustomerStatementPage() {
@@ -47,16 +50,18 @@ export default function CustomerStatementPage() {
     if (!id) return [];
     let items: StatementEntry[] = [];
 
-    // Sales invoices for this customer
+    // Sales invoices + sale returns for this customer
     invoices
       .filter(inv => inv.type === 'sale' && inv.entityId === id)
       .forEach(inv => {
         items.push({
           date: inv.date,
           type: 'invoice',
+          isReturn: inv.status === 'مرتجع',
           invoiceNumber: inv.number,
           total: inv.total,
           paid: inv.paid,
+          paidFromCredit: inv.paidFromCredit || 0,
           remaining: inv.remaining,
         });
       });
@@ -70,7 +75,9 @@ export default function CustomerStatementPage() {
           type: 'payment',
           total: p.amount,
           paid: p.amount,
+          paidFromCredit: 0,
           remaining: 0,
+          paymentId: p.id,
         });
       });
 
@@ -81,43 +88,72 @@ export default function CustomerStatementPage() {
 
   // Apply filters and calculate running balance
   const displayEntries = useMemo(() => {
-    let runningBalance = 0; // Positive means they owe us (Debt).
-    
+    let runningBalance = customer?.opening_balance ?? 0; // seed running balance with opening
+
     return allEntries.map(entry => {
       let debit = 0;  // Invoice to customer (increases debt)
       let credit = 0; // Payment from customer (decreases debt)
 
       if (entry.type === 'invoice') {
-        debit = entry.total;
-        credit = entry.paid; // If part of the invoice was paid immediately
+        if (entry.isReturn) {
+          // Return: only the non-cash-refunded portion reduces debt.
+          // entry.paid = cash refunded from wallet (doesn't affect debt)
+          // entry.total - entry.paid = amount actually deducted from customer's balance
+          credit = entry.total - entry.paid;
+        } else {
+          debit = entry.total;
+          // Only the CASH portion reduces balance here.
+          // The credit portion was already counted as a payment entry above.
+          credit = entry.paid - (entry.paidFromCredit || 0);
+        }
       } else {
-        credit = entry.total; // Independent payment
+        // Standalone payment from customer
+        credit = entry.total;
       }
 
       runningBalance += (debit - credit);
-
       return { ...entry, runningBalance };
     })
     .filter(entry => {
-      // Apply filters on the display list but KEEP the running balance correct
       if (dateFrom && entry.date < dateFrom) return false;
       if (dateTo && entry.date > dateTo) return false;
       if (typeFilter === 'invoices' && entry.type !== 'invoice') return false;
       if (typeFilter === 'payments' && entry.type !== 'payment') return false;
       return true;
     });
-  }, [allEntries, dateFrom, dateTo, typeFilter]);
+  }, [allEntries, dateFrom, dateTo, typeFilter, customer]);
 
   const summary = useMemo(() => {
-    const totalInvoices = allEntries.filter(e => e.type === 'invoice').reduce((s, e) => s + e.total, 0);
+    const normalInvoices = allEntries.filter(e => e.type === 'invoice' && !e.isReturn);
+    const returnInvoices = allEntries.filter(e => e.type === 'invoice' && e.isReturn);
+    const totalInvoices = normalInvoices.reduce((s, e) => s + e.total, 0);
+    const totalReturns  = returnInvoices.reduce((s, e) => s + e.total, 0);
+    // Cash refunded to customer for returns (goes through wallet, not debt)
+    const totalReturnRefunds = returnInvoices.reduce((s, e) => s + e.paid, 0);
+    // totalPaid = standalone payments + cash paid at time of invoice (excluding credit-from-advance)
     const totalPaid =
       allEntries.filter(e => e.type === 'payment').reduce((s, e) => s + e.paid, 0) +
-      allEntries.filter(e => e.type === 'invoice').reduce((s, e) => s + e.paid, 0);
-    return { totalInvoices, totalPaid, remaining: totalInvoices - totalPaid };
-  }, [allEntries]);
+      normalInvoices.reduce((s, e) => s + (e.paid - (e.paidFromCredit || 0)), 0);
+    // remaining = invoices - returns - paid + returnRefunds (refunds cancel part of the return's debt effect)
+    return { totalInvoices, totalReturns, totalPaid, remaining: totalInvoices - totalReturns - totalPaid + totalReturnRefunds + (customer?.opening_balance ?? 0) };
+  }, [allEntries, customer]);
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDeletePayment = async (paymentId: string, amount: number) => {
+    if (!confirm(`هل أنت متأكد من حذف هذه الدفعة (${formatCurrency(amount)})؟\nسيتم عكس جميع آثارها على الرصيد والمحفظة.`)) return;
+    try {
+      await PaymentsAPI.remove(paymentId);
+      // Refresh data
+      const [customers, invs, pays] = await Promise.all([CustomersAPI.list(), InvoicesAPI.list(), PaymentsAPI.list()]);
+      setCustomer(customers.find(c => c.id === id) ?? null);
+      setInvoices(invs);
+      setPayments(pays);
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء الحذف');
+    }
   };
 
   if (loading) {
@@ -153,11 +189,17 @@ export default function CustomerStatementPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">إجمالي الفواتير (مبيعات)</p>
             <p className="text-xl font-bold text-foreground">{formatCurrency(summary.totalInvoices)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-sm text-muted-foreground">إجمالي المرتجعات</p>
+            <p className="text-xl font-bold text-orange-500">{formatCurrency(summary.totalReturns)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -168,9 +210,11 @@ export default function CustomerStatementPage() {
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-muted-foreground">الرصيد المتبقي (لنا)</p>
-            <p className={`text-xl font-bold ${summary.remaining > 0 ? 'text-destructive' : 'text-foreground'}`}>
-              {formatCurrency(summary.remaining)}
+            <p className="text-sm text-muted-foreground">
+              {summary.remaining > 0 ? 'الرصيد المتبقي (ليا فلوس)' : summary.remaining < 0 ? 'رصيد مقدم (عليا فلوس)' : 'الرصيد'}
+            </p>
+            <p className={`text-xl font-bold ${summary.remaining > 0 ? 'text-destructive' : summary.remaining < 0 ? 'text-green-600' : 'text-foreground'}`}>
+              {formatCurrency(Math.abs(summary.remaining))}
             </p>
           </CardContent>
         </Card>
@@ -219,7 +263,8 @@ export default function CustomerStatementPage() {
                   <TableHead className="text-right">رقم الفاتورة</TableHead>
                   <TableHead className="text-right">إجمالي الفاتورة</TableHead>
                   <TableHead className="text-right">المدفوع / الدفعة</TableHead>
-                  <TableHead className="text-right font-bold text-primary">الرصيد المتحرك</TableHead>
+                  <TableHead className="text-right font-bold text-primary">الرصيد</TableHead>
+                  <TableHead className="no-print"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -227,15 +272,34 @@ export default function CustomerStatementPage() {
                   <TableRow key={idx}>
                     <TableCell>{formatDate(entry.date)}</TableCell>
                     <TableCell>
-                      <Badge variant={entry.type === 'invoice' ? 'default' : 'secondary'}>
-                        {entry.type === 'invoice' ? 'فاتورة مبيعات' : 'دفعة من العميل'}
+                      <Badge variant={entry.type === 'invoice' ? (entry.isReturn ? 'outline' : 'default') : 'secondary'}
+                        className={entry.isReturn ? 'border-orange-400 text-orange-600' : ''}>
+                        {entry.type === 'invoice' ? (entry.isReturn ? 'مرتجع مبيعات' : 'فاتورة مبيعات') : 'دفعة من العميل'}
                       </Badge>
                     </TableCell>
                     <TableCell>{entry.invoiceNumber ?? '—'}</TableCell>
                     <TableCell>{entry.type === 'invoice' ? formatCurrency(entry.total) : '—'}</TableCell>
                     <TableCell>{formatCurrency(entry.paid)}</TableCell>
-                    <TableCell className={`font-bold ${entry.runningBalance > 0 ? 'text-destructive' : ''}`}>
-                      {formatCurrency(entry.runningBalance)}
+                    <TableCell className={`font-bold ${(entry as any).runningBalance > 0 ? 'text-destructive' : (entry as any).runningBalance < 0 ? 'text-green-600' : ''}`}>
+                      {(entry as any).runningBalance > 0 
+                        ? `ليا: ${formatCurrency((entry as any).runningBalance)}`
+                        : (entry as any).runningBalance < 0 
+                          ? `عليا: ${formatCurrency(Math.abs((entry as any).runningBalance))}`
+                          : formatCurrency(0)
+                      }
+                    </TableCell>
+                    <TableCell className="no-print">
+                      {entry.type === 'payment' && entry.paymentId && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDeletePayment(entry.paymentId!, entry.paid)}
+                          title="حذف الدفعة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

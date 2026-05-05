@@ -28,6 +28,8 @@ app.use('/api/personal-accounts',  require('./routes/personalAccounts'));
 app.use('/api/settings',           require('./routes/settings'));
 app.use('/api/expenses',           require('./routes/expenses'));
 app.use('/api/profit',             require('./routes/profit'));
+app.use('/api/quotations',         require('./routes/quotations'));
+app.use('/api/action-logs',        require('./routes/actionLogs'));
 
 // ── Health check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
