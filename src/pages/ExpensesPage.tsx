@@ -475,9 +475,9 @@ function ExpenseStatementModal() {
       <html dir="rtl" lang="ar">
       <head>
         <title>كشف حساب المصروفات</title>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
-          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction: rtl; padding: 20px; }
+          body { font-family:'Readex Pro',Tahoma,sans-serif; direction: rtl; padding: 20px; }
           h1 { text-align: center; margin-bottom: 20px; color: #2a211b; }
           .summary { display: flex; justify-content: space-between; margin-bottom: 20px; font-weight: bold; font-size: 18px; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }

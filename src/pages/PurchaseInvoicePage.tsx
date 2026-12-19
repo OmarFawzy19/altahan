@@ -88,7 +88,7 @@ export default function PurchaseInvoicePage() {
   };
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl mx-auto">
       <h1 className="text-2xl font-semibold text-foreground mb-6">فاتورة شراء</h1>
       <Card>
         <CardContent className="p-6 space-y-6">

@@ -5,7 +5,9 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Database, Download, Upload, AlertTriangle, FilePlus2, ShoppingCart, ArrowLeft } from 'lucide-react';
+import { Database, Download, Upload, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { tileGroups } from '@/lib/nav';
+import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { formatDate, getStatusColor } from '@/lib/formatters';
@@ -63,10 +65,9 @@ export default function DashboardPage() {
   const recentInvoices = [...invoices].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
   const stats = [
-    { title: 'رصيد المحفظة', value: formatCurrency(wallet), hint: 'النقدية المتاحة الآن', tone: 'text-foreground' },
-    { title: 'ديون العملاء', value: formatCurrency(totalCustomerDebt), hint: `${customers.length} عميل`, tone: totalCustomerDebt > 0 ? 'text-destructive' : 'text-foreground' },
-    { title: 'ديون الموردين', value: formatCurrency(totalSupplierDebt), hint: `${suppliers.length} مورد`, tone: totalSupplierDebt > 0 ? 'text-warning' : 'text-foreground' },
-    { title: 'المخزن', value: totalInventoryItems.toLocaleString('ar-EG'), hint: `قطعة في ${inventory.length} صنف`, tone: 'text-foreground' },
+    { title: 'ديون العملاء', value: formatCurrency(totalCustomerDebt), tone: totalCustomerDebt > 0 ? 'text-destructive' : '' },
+    { title: 'ديون الموردين', value: formatCurrency(totalSupplierDebt), tone: totalSupplierDebt > 0 ? 'text-warning' : '' },
+    { title: 'قطع في المخزن', value: totalInventoryItems.toLocaleString('ar-EG'), tone: '' },
   ];
 
   const handleRestore = async () => {
@@ -78,81 +79,104 @@ export default function DashboardPage() {
     }
   };
 
-  return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-foreground">لوحة التحكم</h1>
-          <p className="text-sm text-muted-foreground mt-1">ملخص الحسابات وآخر الحركات</p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline" className="gap-2">
-            <Link to="/purchase-invoice"><ShoppingCart className="size-4" />فاتورة شراء</Link>
-          </Button>
-          <Button asChild className="gap-2">
-            <Link to="/sales-invoice"><FilePlus2 className="size-4" />فاتورة بيع جديدة</Link>
-          </Button>
-        </div>
-      </div>
+  const [daily, accounts] = tileGroups;
 
-      <Card className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-x-reverse divide-border overflow-hidden">
-        {stats.map((stat, i) => (
-          <div key={i} className={`p-5 ${i >= 2 ? 'border-t lg:border-t-0' : ''}`}>
-            <p className="text-xs font-medium text-muted-foreground">{stat.title}</p>
-            {loading ? (
-              <Skeleton className="h-7 w-28 mt-2" />
-            ) : (
-              <p className={`text-2xl font-semibold mt-2 tabular-nums truncate ${stat.tone}`}>{stat.value}</p>
-            )}
-            <p className="text-xs text-muted-foreground mt-1">{loading ? '\u00a0' : stat.hint}</p>
+  return (
+    <div className="space-y-10">
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
+          <h1 className="text-2xl font-bold">{daily.title}</h1>
+          <div className="flex flex-wrap gap-2">
+            {stats.map(s => (
+              <div key={s.title} className="flex items-baseline gap-2 h-10 px-4 rounded-xl bg-card border border-border">
+                <span className="text-sm text-muted-foreground">{s.title}</span>
+                {loading ? <Skeleton className="h-4 w-16 self-center" /> : <span className={cn('font-semibold tabular-nums', s.tone)}>{s.value}</span>}
+              </div>
+            ))}
           </div>
-        ))}
-      </Card>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {daily.tiles.map((t, i) => (
+            <Link
+              key={t.path}
+              to={t.path}
+              className={cn(
+                'group relative flex flex-col justify-between rounded-2xl p-5 text-white min-h-36 outline-none',
+                'focus-visible:ring-4 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:ring-foreground/40',
+                t.tone,
+                i === 0 && 'lg:col-span-2 lg:row-span-2 lg:min-h-[19rem] lg:p-7'
+              )}
+            >
+              <div className="flex items-start justify-between">
+                <span className={cn('grid place-items-center rounded-xl bg-white/15', i === 0 ? 'size-14 lg:size-20' : 'size-12')}>
+                  <t.icon className={i === 0 ? 'size-7 lg:size-10' : 'size-6'} />
+                </span>
+                {t.key && (
+                  <kbd className="rounded-md border border-white/30 bg-white/10 px-2 py-0.5 text-xs font-medium tabular-nums">{t.key}</kbd>
+                )}
+              </div>
+              <div>
+                <p className={cn('font-bold', i === 0 ? 'text-xl lg:text-4xl' : 'text-xl')}>{t.label}</p>
+                <p className={cn('text-white/80 mt-1', i === 0 ? 'text-sm lg:text-base' : 'text-sm')}>{t.hint}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold">آخر الفواتير</h2>
-          <Link to="/invoices" className="text-sm text-primary hover:underline inline-flex items-center gap-1">
-            سجل الفواتير <ArrowLeft className="size-3.5" />
+        <h2 className="text-lg font-bold mb-4">{accounts.title}</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {accounts.tiles.map(t => (
+            <Link
+              key={t.path}
+              to={t.path}
+              className="group flex items-center gap-3 rounded-xl bg-card border border-border p-4 hover:border-foreground/25 hover:bg-muted/50 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="grid place-items-center size-11 shrink-0 rounded-lg bg-slate-800 text-white">
+                <t.icon className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold truncate">{t.label}</p>
+                <p className="text-xs text-muted-foreground truncate">{t.hint}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold">آخر الفواتير</h2>
+          <Link to="/invoices" className="text-sm font-medium text-primary hover:underline inline-flex items-center gap-1">
+            كل الفواتير <ArrowLeft className="size-3.5" />
           </Link>
         </div>
         <Card className="overflow-hidden">
           {loading ? (
-            <div className="p-4 space-y-3"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></div>
+            <div className="p-4 space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
           ) : recentInvoices.length === 0 ? (
-            <div className="py-14 text-center">
-              <p className="text-sm text-muted-foreground">لا توجد فواتير بعد</p>
-              <Button asChild size="sm" className="mt-4"><Link to="/sales-invoice">أنشئ أول فاتورة بيع</Link></Button>
+            <div className="py-12 text-center">
+              <p className="text-muted-foreground">لا توجد فواتير بعد</p>
+              <Button asChild className="mt-4"><Link to="/sales-invoice">أنشئ أول فاتورة بيع</Link></Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/60">
-                  <tr className="border-b border-border">
-                    <th className="text-right py-2.5 px-4">رقم</th>
-                    <th className="text-right py-2.5 px-4">النوع</th>
-                    <th className="text-right py-2.5 px-4">الطرف</th>
-                    <th className="text-right py-2.5 px-4">الإجمالي</th>
-                    <th className="text-right py-2.5 px-4">الحالة</th>
-                    <th className="text-right py-2.5 px-4">التاريخ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentInvoices.map(inv => (
-                    <tr key={inv.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
-                      <td className="py-3 px-4 text-muted-foreground">#{inv.number}</td>
-                      <td className="py-3 px-4">{inv.type === 'purchase' ? 'شراء' : 'بيع'}</td>
-                      <td className="py-3 px-4 font-medium">{inv.entityName}</td>
-                      <td className="py-3 px-4">{formatCurrency(inv.total)}</td>
-                      <td className="py-3 px-4">
-                        <Badge className={getStatusColor(inv.status)} variant="secondary">{inv.status}</Badge>
-                      </td>
-                      <td className="py-3 px-4 text-muted-foreground">{formatDate(inv.date)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="divide-y divide-border">
+              {recentInvoices.map(inv => (
+                <li key={inv.id} className="flex items-center gap-4 px-5 py-3">
+                  <span className={cn('grid place-items-center size-10 shrink-0 rounded-lg text-white text-xs font-bold', inv.type === 'purchase' ? 'bg-sky-700' : 'bg-emerald-700')}>
+                    {inv.type === 'purchase' ? 'شراء' : 'بيع'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold truncate">{inv.entityName}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">#{inv.number} · {formatDate(inv.date)}</p>
+                  </div>
+                  <Badge className={getStatusColor(inv.status)} variant="secondary">{inv.status}</Badge>
+                  <span className="font-bold tabular-nums w-32 text-left">{formatCurrency(inv.total)}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </Card>
       </section>

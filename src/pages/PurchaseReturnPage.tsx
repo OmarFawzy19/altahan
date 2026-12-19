@@ -121,7 +121,7 @@ export default function PurchaseReturnPage() {
   };
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl mx-auto">
       <h1 className="text-2xl font-semibold text-foreground mb-6 flex items-center gap-2">
         <Undo2 className="w-6 h-6 text-warning" />
         مرتجع مشتريات

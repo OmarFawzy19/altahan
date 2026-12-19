@@ -42,10 +42,10 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>فاتورة رقم ${invoice.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
+          body { font-family:'Readex Pro',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
           .invoice-container { max-width: 780px; margin: 0 auto; }
           .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #2a211b; }
           .company-fox { font-size: 42px; font-weight: 800; color: #2a211b; letter-spacing: 6px; text-transform: uppercase; }
@@ -97,10 +97,10 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>فاتورة رقم ${invoice.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
+          body { font-family:'Readex Pro',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
           .invoice-container { max-width: 780px; margin: 0 auto; }
           .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #2a211b; }
           .company-fox { font-size: 42px; font-weight: 800; color: #2a211b; letter-spacing: 6px; text-transform: uppercase; }

@@ -138,10 +138,10 @@ export default function QuotationPage() {
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>عرض سعر رقم ${q.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin:0; padding:0; box-sizing:border-box; }
-          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
+          body { font-family:'Readex Pro',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
           .invoice-container { max-width:780px; margin:0 auto; }
           table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:17px; border:1px solid #000; }
           thead th { background:#ffffffff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }
@@ -233,10 +233,10 @@ export default function QuotationPage() {
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>عرض سعر رقم ${q.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin:0; padding:0; box-sizing:border-box; }
-          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
+          body { font-family:'Readex Pro',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
           .invoice-container { max-width:780px; margin:0 auto; }
           table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:17px; border:1px solid #000; }
           thead th { background:#ffffffff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }

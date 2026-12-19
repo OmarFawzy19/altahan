@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["\"IBM Plex Sans Arabic\"", "system-ui", "sans-serif"],
-        tajawal: ["\"IBM Plex Sans Arabic\"", "system-ui", "sans-serif"],
+        sans: ["\"Readex Pro\"", "system-ui", "sans-serif"],
+        tajawal: ["\"Readex Pro\"", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
