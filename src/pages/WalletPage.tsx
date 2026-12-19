@@ -67,7 +67,7 @@ export default function WalletPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-foreground mb-6">كشف حساب المحفظة</h1>
+      <h1 className="text-2xl font-semibold text-foreground mb-6">كشف حساب المحفظة</h1>
 
       {/* Balance Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -81,7 +81,6 @@ export default function WalletPage() {
                 <p className="text-2xl font-bold text-primary mt-1">{formatCurrency(wallet?.balance || 0)}</p>
               )}
             </div>
-            <WalletIcon className="w-10 h-10 text-primary opacity-80" />
           </CardContent>
         </Card>
         <Card>
@@ -91,10 +90,9 @@ export default function WalletPage() {
               {loading ? (
                 <Skeleton className="h-8 w-32 mt-1" />
               ) : (
-                <p className="text-2xl font-bold text-accent mt-1">+{formatCurrency(totalIn)}</p>
+                <p className="text-2xl font-bold text-success mt-1">+{formatCurrency(totalIn)}</p>
               )}
             </div>
-            <TrendingUp className="w-10 h-10 text-accent opacity-80" />
           </CardContent>
         </Card>
         <Card>
@@ -107,7 +105,6 @@ export default function WalletPage() {
                 <p className="text-2xl font-bold text-destructive mt-1">-{formatCurrency(totalOut)}</p>
               )}
             </div>
-            <TrendingDown className="w-10 h-10 text-destructive opacity-80" />
           </CardContent>
         </Card>
       </div>
@@ -202,7 +199,7 @@ export default function WalletPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>{tx.description || '—'}</TableCell>
-                      <TableCell className={`font-bold ${tx.direction === '+' ? 'text-accent' : 'text-destructive'}`}>
+                      <TableCell className={`font-bold ${tx.direction === '+' ? 'text-success' : 'text-destructive'}`}>
                         {tx.direction}{formatCurrency(tx.amount)}
                       </TableCell>
                       <TableCell className="font-bold">

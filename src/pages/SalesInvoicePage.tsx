@@ -17,6 +17,7 @@ export default function SalesInvoicePage() {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [selectedProduct, setSelectedProduct] = useState('');
   const [qty, setQty] = useState('');
+  const [price, setPrice] = useState('');
   const [paid, setPaid] = useState('');
   const [discount, setDiscount] = useState('');
   const [creditUsed, setCreditUsed] = useState(0);
@@ -47,10 +48,12 @@ export default function SalesInvoicePage() {
     const product = availableProducts.find(p => p.id === selectedProduct);
     if (!product) return;
     const quantity = Number(qty);
+    const unitPrice = price === '' ? product.salePrice : Number(price);
+    if (!unitPrice || unitPrice <= 0) { toast.error('سعر البيع يجب أن يكون أكبر من صفر'); return; }
     if (quantity > product.available_stock) { toast.error(`الكمية المتاحة: ${product.available_stock}`); return; }
     
     setItems(prev => {
-      const existingItemIndex = prev.findIndex(item => item.productId === product.id);
+      const existingItemIndex = prev.findIndex(item => item.productId === product.id && item.unitPrice === unitPrice);
       if (existingItemIndex > -1) {
         const newItems = [...prev];
         const existingItem = newItems[existingItemIndex];
@@ -62,10 +65,15 @@ export default function SalesInvoicePage() {
         };
         return newItems;
       }
-      return [...prev, { productId: product.id, productName: product.name, quantity, unitPrice: product.salePrice, total: quantity * product.salePrice }];
+      return [...prev, { productId: product.id, productName: product.name, quantity, unitPrice, total: quantity * unitPrice }];
     });
 
-    setSelectedProduct(''); setQty('');
+    setSelectedProduct(''); setQty(''); setPrice('');
+  };
+
+  const updateItemPrice = (idx: number, value: string) => {
+    const unitPrice = Number(value) || 0;
+    setItems(prev => prev.map((item, i) => i === idx ? { ...item, unitPrice, total: item.quantity * unitPrice } : item));
   };
 
   const handleSubmit = async () => {
@@ -103,7 +111,7 @@ export default function SalesInvoicePage() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-2xl font-bold text-foreground mb-6">فاتورة بيع</h1>
+      <h1 className="text-2xl font-semibold text-foreground mb-6">فاتورة بيع</h1>
       <Card>
         <CardContent className="p-6 space-y-6">
           <div>
@@ -121,13 +129,14 @@ export default function SalesInvoicePage() {
               <div className="border-t border-border pt-4">
                 <Label className="text-base font-semibold">إضافة منتجات من المخزن</Label>
                 <div className="flex gap-2 mt-2">
-                  <Select value={selectedProduct} onValueChange={setSelectedProduct}>
+                  <Select value={selectedProduct} onValueChange={v => { setSelectedProduct(v); const p = inventory.find(x => x.id === v); setPrice(p ? String(p.salePrice) : ''); }}>
                     <SelectTrigger className="flex-1"><SelectValue placeholder="اختر المنتج" /></SelectTrigger>
                     <SelectContent>
                       {availableProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name} (المتاح: {p.available_stock} | المخزون: {p.stock}) - {formatCurrency(p.salePrice)}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Input value={qty} onChange={e => setQty(e.target.value)} type="number" placeholder="الكمية" className="w-24" />
+                  <Input value={price} onChange={e => setPrice(e.target.value)} type="number" placeholder="سعر البيع" className="w-28" />
                   <Button type="button" onClick={addItemToInvoice}><Plus className="w-4 h-4" /></Button>
                 </div>
               </div>
@@ -147,7 +156,7 @@ export default function SalesInvoicePage() {
                         <tr key={idx} className="border-b border-border/50">
                           <td className="py-2">{item.productName}</td>
                           <td className="py-2">{item.quantity}</td>
-                          <td className="py-2">{formatCurrency(item.unitPrice)}</td>
+                          <td className="py-2"><Input value={item.unitPrice || ''} onChange={e => updateItemPrice(idx, e.target.value)} type="number" min="0" className="w-28 h-8" /></td>
                           <td className="py-2">{formatCurrency(item.total)}</td>
                           <td className="py-2"><button onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}><Trash2 className="w-4 h-4 text-destructive" /></button></td>
                         </tr>
@@ -167,11 +176,11 @@ export default function SalesInvoicePage() {
                 <div className="flex justify-between text-lg font-bold"><span>الإجمالي</span><span>{formatCurrency(total)}</span></div>
                 <div><Label>المدفوع كاش (ج.م)</Label><Input value={paid} onChange={e => setPaid(e.target.value)} type="number" placeholder="0" /></div>
                 {availableCredit > 0 && (
-                  <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg p-3">
+                  <div className="bg-success/10 border border-success/25 rounded-lg p-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm font-medium text-green-700 dark:text-green-400">رصيد متاح للعميل: {formatCurrency(availableCredit)}</p>
-                        {creditUsed > 0 && <p className="text-xs text-green-600 dark:text-green-500 mt-1">سيتم خصم {formatCurrency(creditUsed)} من رصيده</p>}
+                        <p className="text-sm font-medium text-success">رصيد متاح للعميل: {formatCurrency(availableCredit)}</p>
+                        {creditUsed > 0 && <p className="text-xs text-success mt-1">سيتم خصم {formatCurrency(creditUsed)} من رصيده</p>}
                       </div>
                       <Button 
                         type="button" 

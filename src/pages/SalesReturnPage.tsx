@@ -125,15 +125,15 @@ export default function SalesReturnPage() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-2xl font-bold text-foreground mb-6 flex items-center gap-2">
-        <Undo2 className="w-6 h-6 text-orange-500" />
+      <h1 className="text-2xl font-semibold text-foreground mb-6 flex items-center gap-2">
+        <Undo2 className="w-6 h-6 text-warning" />
         مرتجع مبيعات
       </h1>
 
       <Card>
         <CardContent className="p-6 space-y-6">
-          <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg p-3">
-            <p className="text-sm text-orange-700 dark:text-orange-400">
+          <div className="bg-warning/10 border border-warning/25 rounded-lg p-3">
+            <p className="text-sm text-warning">
               اختر العميل، ثم الفاتورة الأصلية. ستظهر الأصناف بأسعارها الفعلية بعد الخصم.
             </p>
           </div>
@@ -179,14 +179,14 @@ export default function SalesReturnPage() {
           {returnSummary && !loadingSummary && (
             <>
               {returnSummary.isFullyReturned ? (
-                <div className="flex items-center gap-2 text-orange-600 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 rounded-lg p-3">
+                <div className="flex items-center gap-2 text-warning bg-warning/10 border border-warning/25 rounded-lg p-3">
                   <AlertTriangle className="w-5 h-5 shrink-0" />
                   <p className="text-sm font-medium">تم إرجاع جميع أصناف هذه الفاتورة مسبقاً. لا يمكن إنشاء مرتجع جديد.</p>
                 </div>
               ) : (
                 <>
                   {selectedInvoice && selectedInvoice.discount > 0 && (
-                    <div className="flex items-center gap-2 text-green-700 bg-green-50 dark:bg-green-950/30 border border-green-200 rounded-lg p-3">
+                    <div className="flex items-center gap-2 text-success bg-success/10 border border-success/25 rounded-lg p-3">
                       <CheckCircle2 className="w-5 h-5 shrink-0" />
                       <p className="text-sm">
                         الفاتورة الأصلية تحتوي على خصم {formatCurrency(selectedInvoice.discount)} —
@@ -221,7 +221,7 @@ export default function SalesReturnPage() {
                               <tr key={item.productId} className={`border-b border-border/50 ${isFullyReturned ? 'opacity-40' : ''}`}>
                                 <td className="py-2 font-medium">{item.productName}</td>
                                 <td className="py-2">{item.originalQty}</td>
-                                <td className="py-2 text-orange-600">{item.returnedQty > 0 ? item.returnedQty : '—'}</td>
+                                <td className="py-2 text-warning">{item.returnedQty > 0 ? item.returnedQty : '—'}</td>
                                 <td className="py-2">{formatCurrency(item.effectivePrice)}</td>
                                 <td className="py-2">
                                   {isFullyReturned ? (
@@ -279,7 +279,7 @@ export default function SalesReturnPage() {
                       )}
                       <Button
                         onClick={handleSubmit}
-                        className="w-full bg-orange-600 hover:bg-orange-700"
+                        className="w-full bg-warning text-warning-foreground hover:bg-warning/90"
                         size="lg"
                         disabled={cashRefund > returnTotal}
                       >

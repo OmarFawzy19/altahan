@@ -135,7 +135,7 @@ export default function ExpensesPage() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-foreground">المصروفات</h1>
+        <h1 className="text-2xl font-semibold text-foreground">المصروفات</h1>
         <ExpenseStatementModal />
       </div>
 
@@ -153,7 +153,6 @@ export default function ExpensesPage() {
                 </p>
               )}
             </div>
-            <TrendingDown className="w-10 h-10 text-destructive opacity-80" />
           </CardContent>
         </Card>
         <Card>
@@ -163,10 +162,9 @@ export default function ExpensesPage() {
               {loading ? (
                 <Skeleton className="h-8 w-20 mt-1" />
               ) : (
-                <p className="text-2xl font-bold text-foreground mt-1">{expenses.length}</p>
+                <p className="text-2xl font-semibold text-foreground mt-1">{expenses.length}</p>
               )}
             </div>
-            <Receipt className="w-10 h-10 text-primary opacity-80" />
           </CardContent>
         </Card>
         <Card>
@@ -176,12 +174,11 @@ export default function ExpensesPage() {
               {loading ? (
                 <Skeleton className="h-8 w-20 mt-1" />
               ) : (
-                <p className="text-2xl font-bold text-foreground mt-1">
+                <p className="text-2xl font-semibold text-foreground mt-1">
                   {report?.categories?.length || 0}
                 </p>
               )}
             </div>
-            <Layers className="w-10 h-10 text-primary opacity-80" />
           </CardContent>
         </Card>
       </div>
@@ -478,14 +475,14 @@ function ExpenseStatementModal() {
       <html dir="rtl" lang="ar">
       <head>
         <title>كشف حساب المصروفات</title>
-        <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
-          body { font-family: 'Tajawal', sans-serif; direction: rtl; padding: 20px; }
-          h1 { text-align: center; margin-bottom: 20px; color: #0f3460; }
+          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction: rtl; padding: 20px; }
+          h1 { text-align: center; margin-bottom: 20px; color: #2a211b; }
           .summary { display: flex; justify-content: space-between; margin-bottom: 20px; font-weight: bold; font-size: 18px; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
           th, td { border: 1px solid #ddd; padding: 8px; text-align: right; }
-          th { background-color: #0f3460; color: white; }
+          th { background-color: #2a211b; color: white; }
         </style>
       </head>
       <body>

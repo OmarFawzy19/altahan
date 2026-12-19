@@ -89,9 +89,9 @@ export default function PersonStatementPage() {
             <Button variant="ghost" size="icon"><ArrowRight className="w-5 h-5" /></Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">كشف حساب: {person.name}</h1>
+            <h1 className="text-2xl font-semibold text-foreground">كشف حساب: {person.name}</h1>
             <p className="text-sm text-muted-foreground">
-              الرصيد الحالي: <span className={`font-bold ${person.balance > 0 ? 'text-destructive' : 'text-accent'}`}>{formatCurrency(person.balance)}</span>
+              الرصيد الحالي: <span className={`font-bold ${person.balance > 0 ? 'text-destructive' : 'text-success'}`}>{formatCurrency(person.balance)}</span>
               {person.balance > 0 && ' (مستحق للشخص)'}
             </p>
           </div>
@@ -107,7 +107,7 @@ export default function PersonStatementPage() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">إجمالي الإيداعات</p>
-            <p className="text-xl font-bold text-accent">{formatCurrency(totalDeposits)}</p>
+            <p className="text-xl font-bold text-success">{formatCurrency(totalDeposits)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -119,7 +119,7 @@ export default function PersonStatementPage() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">الرصيد الحالي</p>
-            <p className={`text-xl font-bold ${person.balance > 0 ? 'text-destructive' : 'text-accent'}`}>
+            <p className={`text-xl font-bold ${person.balance > 0 ? 'text-destructive' : 'text-success'}`}>
               {formatCurrency(person.balance)}
             </p>
           </CardContent>
@@ -206,7 +206,7 @@ export default function PersonStatementPage() {
                         {tx.typeLabel}
                       </Badge>
                     </TableCell>
-                    <TableCell className={`font-bold ${tx.type === 'deposit' ? 'text-accent' : 'text-destructive'}`}>
+                    <TableCell className={`font-bold ${tx.type === 'deposit' ? 'text-success' : 'text-destructive'}`}>
                       {tx.type === 'deposit' ? '+' : '-'}{formatCurrency(tx.amount)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{tx.note || '—'}</TableCell>

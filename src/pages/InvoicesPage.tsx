@@ -76,7 +76,7 @@ export default function InvoicesPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-foreground mb-6">سجل الفواتير</h1>
+      <h1 className="text-2xl font-semibold text-foreground mb-6">سجل الفواتير</h1>
       <Card className="mb-6">
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap gap-4 items-end">
@@ -167,7 +167,7 @@ export default function InvoicesPage() {
                     <td className="py-3 px-4 font-medium">{inv.number}</td>
                     <td className="py-3 px-4">
                       {inv.status === 'مرتجع' ? (
-                        <Badge variant="outline" className="border-orange-400 text-orange-600">
+                        <Badge variant="outline" className="border-warning/50 text-warning">
                           {inv.type === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات'}
                         </Badge>
                       ) : (

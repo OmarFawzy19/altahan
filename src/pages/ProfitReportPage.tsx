@@ -68,10 +68,10 @@ export default function ProfitReportPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-foreground mb-6">تقرير الأرباح</h1>
+      <h1 className="text-2xl font-semibold text-foreground mb-6">تقرير الأرباح</h1>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {/* Total Sales */}
         <Card>
           <CardContent className="p-5 flex items-center justify-between">
@@ -85,7 +85,6 @@ export default function ProfitReportPage() {
                 </p>
               )}
             </div>
-            <ShoppingCart className="w-8 h-8 text-primary opacity-70" />
           </CardContent>
         </Card>
 
@@ -97,12 +96,11 @@ export default function ProfitReportPage() {
               {loading ? (
                 <Skeleton className="h-7 w-28 mt-1" />
               ) : (
-                <p className="text-xl font-bold text-orange-500 mt-1">
+                <p className="text-xl font-bold text-warning mt-1">
                   {formatCurrency(summary?.totalCost || 0)}
                 </p>
               )}
             </div>
-            <Package className="w-8 h-8 text-orange-500 opacity-70" />
           </CardContent>
         </Card>
 
@@ -114,12 +112,11 @@ export default function ProfitReportPage() {
               {loading ? (
                 <Skeleton className="h-7 w-28 mt-1" />
               ) : (
-                <p className={`text-xl font-bold mt-1 ${(summary?.grossProfit || 0) >= 0 ? 'text-accent' : 'text-destructive'}`}>
+                <p className={`text-xl font-bold mt-1 ${(summary?.grossProfit || 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
                   {formatCurrency(summary?.grossProfit || 0)}
                 </p>
               )}
             </div>
-            <TrendingUp className="w-8 h-8 text-accent opacity-70" />
           </CardContent>
         </Card>
 
@@ -136,51 +133,10 @@ export default function ProfitReportPage() {
                 </p>
               )}
             </div>
-            <Receipt className="w-8 h-8 text-destructive opacity-70" />
-          </CardContent>
-        </Card>
-
-        {/* Net Profit */}
-        <Card className={`ring-2 ${(summary?.netProfit || 0) >= 0 ? 'ring-accent/30' : 'ring-destructive/30'}`}>
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-semibold">صافي الربح</p>
-              {loading ? (
-                <Skeleton className="h-7 w-28 mt-1" />
-              ) : (
-                <p className={`text-xl font-black mt-1 ${(summary?.netProfit || 0) >= 0 ? 'text-accent' : 'text-destructive'}`}>
-                  {formatCurrency(summary?.netProfit || 0)}
-                </p>
-              )}
-            </div>
-            <DollarSign className={`w-8 h-8 opacity-70 ${(summary?.netProfit || 0) >= 0 ? 'text-accent' : 'text-destructive'}`} />
           </CardContent>
         </Card>
       </div>
 
-      {/* Net Profit Breakdown */}
-      {!loading && summary && (
-        <Card className="mb-6">
-          <CardContent className="p-4">
-            <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
-              <span className="flex items-center gap-1 font-semibold">
-                <ArrowUp className="w-4 h-4 text-accent" />
-                الأرباح: {formatCurrency(summary.grossProfit)}
-              </span>
-              <span className="text-muted-foreground">−</span>
-              <span className="flex items-center gap-1 font-semibold">
-                <ArrowDown className="w-4 h-4 text-destructive" />
-                المصروفات: {formatCurrency(summary.totalExpenses)}
-              </span>
-              <span className="text-muted-foreground">=</span>
-              <span className={`flex items-center gap-1 font-black text-base ${summary.netProfit >= 0 ? 'text-accent' : 'text-destructive'}`}>
-                <DollarSign className="w-4 h-4" />
-                صافي الربح: {formatCurrency(summary.netProfit)}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Date Filter Toolbar */}
       <Card className="mb-6">
@@ -271,7 +227,7 @@ export default function ProfitReportPage() {
                     <TableRow key={product.productId}>
                       <TableCell className="font-medium">{product.productName}</TableCell>
                       <TableCell>{product.qtySold}</TableCell>
-                      <TableCell className="text-orange-500">
+                      <TableCell className="text-warning">
                         {formatCurrency(product.avgBuyPrice)}
                       </TableCell>
                       <TableCell className="text-primary">
@@ -280,7 +236,7 @@ export default function ProfitReportPage() {
                       <TableCell>{formatCurrency(product.totalSell)}</TableCell>
                       <TableCell>{formatCurrency(product.totalCost)}</TableCell>
                       <TableCell>
-                        <span className={`font-bold text-base ${product.profit >= 0 ? 'text-accent' : 'text-destructive'}`}>
+                        <span className={`font-bold text-base ${product.profit >= 0 ? 'text-success' : 'text-destructive'}`}>
                           {product.profit >= 0 ? '+' : ''}{formatCurrency(product.profit)}
                         </span>
                       </TableCell>
@@ -295,9 +251,9 @@ export default function ProfitReportPage() {
                       <TableCell>—</TableCell>
                       <TableCell>—</TableCell>
                       <TableCell className="text-primary">{formatCurrency(summary.totalSell)}</TableCell>
-                      <TableCell className="text-orange-500">{formatCurrency(summary.totalCost)}</TableCell>
+                      <TableCell className="text-warning">{formatCurrency(summary.totalCost)}</TableCell>
                       <TableCell>
-                        <span className={`text-lg font-black ${summary.grossProfit >= 0 ? 'text-accent' : 'text-destructive'}`}>
+                        <span className={`text-lg font-black ${summary.grossProfit >= 0 ? 'text-success' : 'text-destructive'}`}>
                           {summary.grossProfit >= 0 ? '+' : ''}{formatCurrency(summary.grossProfit)}
                         </span>
                       </TableCell>

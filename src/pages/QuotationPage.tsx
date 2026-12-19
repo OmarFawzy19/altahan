@@ -138,10 +138,10 @@ export default function QuotationPage() {
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>عرض سعر رقم ${q.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin:0; padding:0; box-sizing:border-box; }
-          body { font-family:'Tajawal',sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
+          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
           .invoice-container { max-width:780px; margin:0 auto; }
           table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:17px; border:1px solid #000; }
           thead th { background:#ffffffff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }
@@ -150,10 +150,10 @@ export default function QuotationPage() {
       </head>
       <body>
         <div class="invoice-container">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid hsl(220,60%,22%)">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-              <div style="font-size:18px;font-weight:700;color:hsl(220,60%,22%);margin-top:4px">فوكس لصناعة وتجارة القفيز</div>
-              <div style="font-size:13px;font-weight:700;color:hsl(220,60%,22%)">رقم التواصل: 01505295591</div>
+              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">فوكس لصناعة وتجارة القفيز</div>
+              <div style="font-size:13px;font-weight:700;color:#2a211b">رقم التواصل: 01505295591</div>
               <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
@@ -165,7 +165,7 @@ export default function QuotationPage() {
           </div>
 
           <div style="background:#f8f9fa;padding:16px;border-radius:8px;margin-bottom:24px">
-            <strong style="color:hsl(220,60%,22%);font-size:16px">العميل: </strong>
+            <strong style="color:#2a211b;font-size:16px">العميل: </strong>
             <span style="font-size:16px;font-weight:700">${q.customer_name || '___________'}</span>
             ${q.note ? `<div style="margin-top:8px;font-size:14px;color:#666">ملاحظة: ${q.note}</div>` : ''}
           </div>
@@ -190,11 +190,11 @@ export default function QuotationPage() {
             <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px">
               <span>الخصم</span><span>${formatCurrency(q.discount!)}</span>
             </div>
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid hsl(220,60%,22%);font-size:18px;font-weight:700;color:hsl(220,60%,22%)">
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid #2a211b;font-size:18px;font-weight:700;color:#2a211b">
               <span>السعر بعد الخصم</span><span>${formatCurrency(q.total)}</span>
             </div>
             ` : `
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid hsl(220,60%,22%);font-size:18px;font-weight:700;color:hsl(220,60%,22%)">
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid #2a211b;font-size:18px;font-weight:700;color:#2a211b">
               <span>الإجمالي الكلي</span><span>${formatCurrency(q.total)}</span>
             </div>
             `}
@@ -233,10 +233,10 @@ export default function QuotationPage() {
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>عرض سعر رقم ${q.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin:0; padding:0; box-sizing:border-box; }
-          body { font-family:'Tajawal',sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
+          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
           .invoice-container { max-width:780px; margin:0 auto; }
           table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:17px; border:1px solid #000; }
           thead th { background:#ffffffff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }
@@ -244,10 +244,10 @@ export default function QuotationPage() {
       </head>
       <body>
         <div class="invoice-container">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid hsl(220,60%,22%)">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-              <div style="font-size:18px;font-weight:700;color:hsl(220,60%,22%);margin-top:4px">فوكس لصناعة وتجارة القفيز</div>
-              <div style="font-size:13px;font-weight:700;color:hsl(220,60%,22%)">رقم التواصل: 01505295591</div>
+              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">فوكس لصناعة وتجارة القفيز</div>
+              <div style="font-size:13px;font-weight:700;color:#2a211b">رقم التواصل: 01505295591</div>
               <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
@@ -259,7 +259,7 @@ export default function QuotationPage() {
           </div>
 
           <div style="background:#f8f9fa;padding:16px;border-radius:8px;margin-bottom:24px">
-            <strong style="color:hsl(220,60%,22%);font-size:16px">العميل: </strong>
+            <strong style="color:#2a211b;font-size:16px">العميل: </strong>
             <span style="font-size:16px;font-weight:700">${q.customer_name || '___________'}</span>
             ${q.note ? `<div style="margin-top:8px;font-size:14px;color:#666">ملاحظة: ${q.note}</div>` : ''}
           </div>
@@ -284,11 +284,11 @@ export default function QuotationPage() {
             <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px">
               <span>الخصم</span><span>${formatCurrency(q.discount!)}</span>
             </div>
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid hsl(220,60%,22%);font-size:18px;font-weight:700;color:hsl(220,60%,22%)">
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid #2a211b;font-size:18px;font-weight:700;color:#2a211b">
               <span>السعر بعد الخصم</span><span>${formatCurrency(q.total)}</span>
             </div>
             ` : `
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid hsl(220,60%,22%);font-size:18px;font-weight:700;color:hsl(220,60%,22%)">
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid #2a211b;font-size:18px;font-weight:700;color:#2a211b">
               <span>الإجمالي الكلي</span><span>${formatCurrency(q.total)}</span>
             </div>
             `}
@@ -313,7 +313,7 @@ export default function QuotationPage() {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <FileText className="w-6 h-6 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">عرض سعر</h1>
+          <h1 className="text-2xl font-semibold text-foreground">عرض سعر</h1>
         </div>
         <Button variant="outline" size="sm" onClick={() => setFormOpen(v => !v)}>
           {formOpen ? <ChevronUp className="w-4 h-4 ml-1" /> : <ChevronDown className="w-4 h-4 ml-1" />}

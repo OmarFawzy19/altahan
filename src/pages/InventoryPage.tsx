@@ -54,7 +54,7 @@ export default function InventoryPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-foreground">المخزن</h1>
+        <h1 className="text-2xl font-semibold text-foreground">المخزن</h1>
         <Dialog open={dialogOpen} onOpenChange={(v) => { setDialogOpen(v); if (!v) resetForm(); }}>
           <DialogTrigger asChild>
             <Button><Plus className="w-4 h-4 ml-2" />إضافة منتج</Button>

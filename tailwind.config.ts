@@ -14,7 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        tajawal: ["Tajawal", "sans-serif"],
+        sans: ["\"IBM Plex Sans Arabic\"", "system-ui", "sans-serif"],
+        tajawal: ["\"IBM Plex Sans Arabic\"", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

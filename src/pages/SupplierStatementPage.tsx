@@ -176,7 +176,7 @@ export default function SupplierStatementPage() {
             <Button variant="ghost" size="icon"><ArrowRight className="w-5 h-5" /></Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">كشف حساب مورد: {supplier.name}</h1>
+            <h1 className="text-2xl font-semibold text-foreground">كشف حساب مورد: {supplier.name}</h1>
             <p className="text-sm text-muted-foreground">{supplier.phone} • {supplier.address}</p>
           </div>
         </div>
@@ -197,7 +197,7 @@ export default function SupplierStatementPage() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">إجمالي المرتجعات</p>
-            <p className="text-xl font-bold text-orange-500">{formatCurrency(summary.totalReturns)}</p>
+            <p className="text-xl font-bold text-warning">{formatCurrency(summary.totalReturns)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -211,7 +211,7 @@ export default function SupplierStatementPage() {
             <p className="text-sm text-muted-foreground">
               {summary.remaining > 0 ? 'الرصيد المتبقي (عليا فلوس)' : summary.remaining < 0 ? 'رصيد مقدم (ليا فلوس)' : 'الرصيد'}
             </p>
-            <p className={`text-xl font-bold ${summary.remaining > 0 ? 'text-destructive' : summary.remaining < 0 ? 'text-green-600' : 'text-foreground'}`}>
+            <p className={`text-xl font-bold ${summary.remaining > 0 ? 'text-destructive' : summary.remaining < 0 ? 'text-success' : 'text-foreground'}`}>
               {formatCurrency(Math.abs(summary.remaining))}
             </p>
           </CardContent>
@@ -271,14 +271,14 @@ export default function SupplierStatementPage() {
                     <TableCell>{formatDate(entry.date)}</TableCell>
                     <TableCell>
                       <Badge variant={entry.type === 'invoice' ? (entry.isReturn ? 'outline' : 'default') : 'secondary'}
-                        className={entry.isReturn ? 'border-orange-400 text-orange-600' : ''}>
+                        className={entry.isReturn ? 'border-warning/50 text-warning' : ''}>
                         {entry.type === 'invoice' ? (entry.isReturn ? 'مرتجع مشتريات' : 'فاتورة شراء') : 'دفعة للمورد'}
                       </Badge>
                     </TableCell>
                     <TableCell>{entry.invoiceNumber ?? '—'}</TableCell>
                     <TableCell>{entry.type === 'invoice' ? formatCurrency(entry.total) : '—'}</TableCell>
                     <TableCell>{formatCurrency(entry.paid)}</TableCell>
-                    <TableCell className={`font-bold ${(entry as any).runningBalance > 0 ? 'text-destructive' : (entry as any).runningBalance < 0 ? 'text-green-600' : ''}`}>
+                    <TableCell className={`font-bold ${(entry as any).runningBalance > 0 ? 'text-destructive' : (entry as any).runningBalance < 0 ? 'text-success' : ''}`}>
                       {(entry as any).runningBalance > 0 
                         ? `عليا: ${formatCurrency((entry as any).runningBalance)}`
                         : (entry as any).runningBalance < 0 

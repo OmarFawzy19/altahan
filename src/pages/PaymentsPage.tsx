@@ -95,7 +95,7 @@ export default function PaymentsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-foreground mb-6">التحصيل والسداد</h1>
+      <h1 className="text-2xl font-semibold text-foreground mb-6">التحصيل والسداد</h1>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>تسجيل دفعة</CardTitle></CardHeader>
@@ -120,7 +120,7 @@ export default function PaymentsPage() {
                 {selectedEntity.balance > 0 
                   ? <>الرصيد (ليا فلوس): <span className="font-bold text-destructive">{formatCurrency(selectedEntity.balance)}</span></>
                   : selectedEntity.balance < 0
-                    ? <>رصيد مقدم (عليا فلوس): <span className="font-bold text-green-600">{formatCurrency(Math.abs(selectedEntity.balance))}</span></>
+                    ? <>رصيد مقدم (عليا فلوس): <span className="font-bold text-success">{formatCurrency(Math.abs(selectedEntity.balance))}</span></>
                     : <>الرصيد: <span className="font-bold">{formatCurrency(0)}</span></>
                 }
               </p>

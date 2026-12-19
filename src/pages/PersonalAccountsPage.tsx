@@ -96,7 +96,7 @@ export default function PersonalAccountsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-foreground mb-6">الحسابات الشخصية</h1>
+      <h1 className="text-2xl font-semibold text-foreground mb-6">الحسابات الشخصية</h1>
 
       {/* Summary + Add Form */}
       <div className="grid gap-6 lg:grid-cols-3 mb-6">
@@ -104,21 +104,19 @@ export default function PersonalAccountsPage() {
           <CardContent className="p-6 flex items-center justify-between">
             <div>
               <p className="text-sm text-muted-foreground">عدد الحسابات</p>
-              <p className="text-2xl font-bold text-foreground mt-1">{accounts.length}</p>
+              <p className="text-2xl font-semibold text-foreground mt-1">{accounts.length}</p>
             </div>
-            <Users2 className="w-10 h-10 text-primary opacity-80" />
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-6 flex items-center justify-between">
             <div>
               <p className="text-sm text-muted-foreground">إجمالي الأرصدة المستحقة</p>
-              <p className={`text-2xl font-bold mt-1 ${totalBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
+              <p className={`text-2xl font-bold mt-1 ${totalBalance > 0 ? 'text-destructive' : 'text-success'}`}>
                 {formatCurrency(totalBalance)}
               </p>
               {totalBalance > 0 && <p className="text-xs text-muted-foreground mt-1">مستحق للأشخاص</p>}
             </div>
-            <ArrowUpCircle className="w-10 h-10 text-destructive opacity-80" />
           </CardContent>
         </Card>
 
@@ -167,7 +165,7 @@ export default function PersonalAccountsPage() {
                   <TableRow key={account.id}>
                     <TableCell className="font-medium">{account.name}</TableCell>
                     <TableCell>
-                      <span className={`font-bold ${account.balance > 0 ? 'text-destructive' : account.balance < 0 ? 'text-accent' : 'text-foreground'}`}>
+                      <span className={`font-bold ${account.balance > 0 ? 'text-destructive' : account.balance < 0 ? 'text-success' : 'text-foreground'}`}>
                         {formatCurrency(account.balance)}
                       </span>
                       {account.balance > 0 && <span className="text-xs text-muted-foreground mr-2">(مستحق له)</span>}
@@ -177,7 +175,7 @@ export default function PersonalAccountsPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="gap-1 text-accent border-accent/30 hover:bg-accent/10"
+                          className="gap-1 text-success border-success/30 hover:bg-success/10"
                           onClick={() => openTransaction('deposit', account.id)}
                         >
                           <ArrowUpCircle className="w-3.5 h-3.5" /> إيداع
@@ -222,7 +220,7 @@ export default function PersonalAccountsPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {txType === 'deposit' ? (
-                <><ArrowUpCircle className="w-5 h-5 text-accent" /> إيداع</>
+                <><ArrowUpCircle className="w-5 h-5 text-success" /> إيداع</>
               ) : (
                 <><ArrowDownCircle className="w-5 h-5 text-destructive" /> سحب</>
               )}

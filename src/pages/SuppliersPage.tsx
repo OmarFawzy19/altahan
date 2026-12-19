@@ -68,7 +68,7 @@ export default function SuppliersPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-foreground">الموردين</h1>
+        <h1 className="text-2xl font-semibold text-foreground">الموردين</h1>
         <Dialog open={dialogOpen} onOpenChange={(v) => { setDialogOpen(v); if (!v) resetForm(); }}>
           <DialogTrigger asChild>
             <Button><Plus className="w-4 h-4 ml-2" />إضافة مورد</Button>
@@ -133,7 +133,7 @@ export default function SuppliersPage() {
                       {s.balance > 0 
                         ? <>عليا فلوس: <span className="font-bold text-destructive">{formatCurrency(s.balance)}</span></>
                         : s.balance < 0
-                          ? <>ليا فلوس: <span className="font-bold text-green-600">{formatCurrency(Math.abs(s.balance))}</span></>
+                          ? <>ليا فلوس: <span className="font-bold text-success">{formatCurrency(Math.abs(s.balance))}</span></>
                           : <>الرصيد: <span className="font-bold">{formatCurrency(0)}</span></>
                       }
                     </p>

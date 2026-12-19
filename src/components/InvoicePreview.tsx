@@ -42,27 +42,27 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>فاتورة رقم ${invoice.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: 'Tajawal', sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
+          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
           .invoice-container { max-width: 780px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #0f3460; }
-          .company-fox { font-size: 42px; font-weight: 800; color: #0f3460; letter-spacing: 6px; text-transform: uppercase; }
-          .company-arabic { font-size: 18px; color: #0f3460; margin-top: 4px; font-weight: 700; }
+          .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #2a211b; }
+          .company-fox { font-size: 42px; font-weight: 800; color: #2a211b; letter-spacing: 6px; text-transform: uppercase; }
+          .company-arabic { font-size: 18px; color: #2a211b; margin-top: 4px; font-weight: 700; }
           .invoice-type { font-size: 16px; color: #666; margin-top: 8px; }
           .invoice-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 14px; color: #555; }
-          .invoice-meta strong { color: #0f3460; font-size: 16px; }
+          .invoice-meta strong { color: #2a211b; font-size: 16px; }
           .entity-section { background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
-          .entity-section strong { color: #0f3460; font-size: 16px; }
+          .entity-section strong { color: #2a211b; font-size: 16px; }
           .contact-info { font-size: 14px; color: #555; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          thead th { background: #0f3460; color: white; padding: 10px 12px; text-align: right; font-weight: 500; }
+          thead th { background: #2a211b; color: white; padding: 10px 12px; text-align: right; font-weight: 500; }
           tbody td { padding: 10px 12px; border-bottom: 1px solid #e0e0e0; }
           tbody tr:nth-child(even) { background: #f8f9fa; }
           .totals { margin-right: auto; width: 280px; }
           .totals .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 15px; }
-          .totals .row.total { font-size: 18px; font-weight: 700; color: #0f3460; border-bottom: 2px solid #0f3460; }
+          .totals .row.total { font-size: 18px; font-weight: 700; color: #2a211b; border-bottom: 2px solid #2a211b; }
           .status-badge { display: inline-block; padding: 4px 16px; border-radius: 20px; font-weight: 700; font-size: 14px; margin-top: 12px; }
           .status-paid { background: #d4edda; color: #155724; }
           .status-partial { background: #fff3cd; color: #856404; }
@@ -97,27 +97,27 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         <meta charset="utf-8" />
         <base href="${window.location.href.split('#')[0]}" />
         <title>فاتورة رقم ${invoice.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: 'Tajawal', sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
+          body { font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
           .invoice-container { max-width: 780px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #0f3460; }
-          .company-fox { font-size: 42px; font-weight: 800; color: #0f3460; letter-spacing: 6px; text-transform: uppercase; }
-          .company-arabic { font-size: 18px; color: #0f3460; margin-top: 4px; font-weight: 700; }
+          .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #2a211b; }
+          .company-fox { font-size: 42px; font-weight: 800; color: #2a211b; letter-spacing: 6px; text-transform: uppercase; }
+          .company-arabic { font-size: 18px; color: #2a211b; margin-top: 4px; font-weight: 700; }
           .invoice-type { font-size: 16px; color: #666; margin-top: 8px; }
           .invoice-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 14px; color: #555; }
-          .invoice-meta strong { color: #0f3460; font-size: 16px; }
+          .invoice-meta strong { color: #2a211b; font-size: 16px; }
           .entity-section { background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
-          .entity-section strong { color: #0f3460; font-size: 16px; }
+          .entity-section strong { color: #2a211b; font-size: 16px; }
           .contact-info { font-size: 14px; color: #555; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          thead th { background: #0f3460; color: white; padding: 10px 12px; text-align: right; font-weight: 500; }
+          thead th { background: #2a211b; color: white; padding: 10px 12px; text-align: right; font-weight: 500; }
           tbody td { padding: 10px 12px; border-bottom: 1px solid #e0e0e0; }
           tbody tr:nth-child(even) { background: #f8f9fa; }
           .totals { margin-right: auto; width: 280px; }
           .totals .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 15px; }
-          .totals .row.total { font-size: 18px; font-weight: 700; color: #0f3460; border-bottom: 2px solid #0f3460; }
+          .totals .row.total { font-size: 18px; font-weight: 700; color: #2a211b; border-bottom: 2px solid #2a211b; }
           .status-badge { display: inline-block; padding: 4px 16px; border-radius: 20px; font-weight: 700; font-size: 14px; margin-top: 12px; }
           .status-paid { background: #d4edda; color: #155724; }
           .status-partial { background: #fff3cd; color: #856404; }
@@ -170,14 +170,14 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         <div ref={printRef} className="p-8">
           <div className="invoice-container">
             {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 20, borderBottom: '3px solid hsl(220, 60%, 22%)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 20, borderBottom: '3px solid #2a211b' }}>
 
               {/* Right Side */}
               <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 4, width: 200 }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'hsl(220, 60%, 22%)', marginTop: 4 }}>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#2a211b', marginTop: 4 }}>
                   فوكس لصناعة وتجارة القفيز
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'hsl(220, 60%, 22%)' }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#2a211b' }}>
                   رقم التواصل: 01505295591
                 </div>
                 <div style={{ fontSize: 13, color: '#444' }}>
@@ -206,7 +206,7 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
             {/* Entity info */}
             <div style={{ background: '#f8f9fa', padding: 16, borderRadius: 8, marginBottom: 24 }}>
               <div>
-                <strong style={{ color: 'hsl(220, 60%, 22%)', fontSize: 16 }}>
+                <strong style={{ color: '#2a211b', fontSize: 16 }}>
                   {entityLabel}:{' '}
                 </strong>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>{invoice.entityName}</span>
@@ -346,7 +346,7 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
                 <span>المدفوع</span>
                 <span>{formatCurrency(invoice.paid)}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '2px solid hsl(220, 60%, 22%)', fontSize: 18, fontWeight: 700, color: 'hsl(220, 60%, 22%)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '2px solid #2a211b', fontSize: 18, fontWeight: 700, color: '#2a211b' }}>
                 <span>الباقي</span>
                 <span>{formatCurrency(invoice.remaining)}</span>
               </div>
@@ -368,21 +368,21 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
               </span>
             </div>
 
-            {/* Total Debt */}
-            {totalDebt > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <span className="debt-badge" style={{
-                  display: 'inline-block',
-                  padding: '6px 20px',
-                  borderRadius: 20,
-                  fontWeight: 700,
-                  fontSize: 15,
-                  background: '#f8d7da',
-                  color: '#721c24',
-                  border: '2px solid #f5c6cb',
-                }}>
-                  {debtLabel}: {formatCurrency(totalDebt)}
-                </span>
+            {/* Debt breakdown: current invoice, previous debt, total */}
+            {invoice.status !== 'مرتجع' && (
+              <div style={{ marginTop: 16, marginRight: 'auto', width: 280, border: '2px solid #f5c6cb', borderRadius: 8, padding: '4px 12px', background: '#fdf2f3' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5c6cb', fontSize: 15 }}>
+                  <span>مديونية الفاتورة الحالية</span>
+                  <span>{formatCurrency(invoice.remaining)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5c6cb', fontSize: 15 }}>
+                  <span>المديونية السابقة</span>
+                  <span>{formatCurrency(totalDebt - invoice.remaining)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 17, fontWeight: 700, color: '#721c24' }}>
+                  <span>{debtLabel}</span>
+                  <span>{formatCurrency(totalDebt)}</span>
+                </div>
               </div>
             )}
           </div>
