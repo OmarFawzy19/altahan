@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, Printer, Download } from 'lucide-react';
 import { toast } from 'sonner';
-import logoImage from '@/assets/logo.png';
+import logoImage from '@/assets/tahan-banner.png';
 
 export default function QuotationPage() {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
@@ -152,13 +152,14 @@ export default function QuotationPage() {
         <div class="invoice-container">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">فوكس لصناعة وتجارة القفيز</div>
-              <div style="font-size:13px;font-weight:700;color:#2a211b">رقم التواصل: 01505295591</div>
+              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">شركه الطحان لتجارة وتوريد الادوات الصحية</div>
+              <div style="font-size:13px;color:#444">الجيزه المريوطيه فيصل</div>
+              <div style="font-size:13px;font-weight:700;color:#2a211b">هاتف: 01022539080 *** 01069900085</div>
               <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
             <div style="text-align:center;flex:1">
-              <img src="${logoImage}" alt="FOX Logo" style="height:160px;object-fit:contain;margin:0 auto;display:block" />
+              <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;object-fit:contain;margin:0 auto;display:block" />
               <div style="font-size:16px;color:#666;margin-top:8px">عرض سعر</div>
             </div>
             <div style="width:200px"></div>
@@ -246,13 +247,14 @@ export default function QuotationPage() {
         <div class="invoice-container">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">فوكس لصناعة وتجارة القفيز</div>
-              <div style="font-size:13px;font-weight:700;color:#2a211b">رقم التواصل: 01505295591</div>
+              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">شركه الطحان لتجارة وتوريد الادوات الصحية</div>
+              <div style="font-size:13px;color:#444">الجيزه المريوطيه فيصل</div>
+              <div style="font-size:13px;font-weight:700;color:#2a211b">هاتف: 01022539080 *** 01069900085</div>
               <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
             <div style="text-align:center;flex:1">
-              <img src="${logoImage}" alt="FOX Logo" style="height:160px;object-fit:contain;margin:0 auto;display:block" />
+              <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;object-fit:contain;margin:0 auto;display:block" />
               <div style="font-size:16px;color:#666;margin-top:8px">عرض سعر</div>
             </div>
             <div style="width:200px"></div>

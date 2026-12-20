@@ -5,7 +5,7 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { Printer, Download } from 'lucide-react';
 import { useRef, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import logoImage from '@/assets/logo.png';
+import logoImage from '@/assets/tahan-banner.png';
 
 interface InvoicePreviewProps {
   invoice: Invoice | null;
@@ -175,10 +175,13 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
               {/* Right Side */}
               <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 4, width: 200 }}>
                 <div style={{ fontSize: 18, fontWeight: 700, color: '#2a211b', marginTop: 4 }}>
-                  فوكس لصناعة وتجارة القفيز
+                  شركه الطحان لتجارة وتوريد الادوات الصحية
+                </div>
+                <div style={{ fontSize: 13, color: '#444' }}>
+                  الجيزه المريوطيه فيصل
                 </div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: '#2a211b' }}>
-                  رقم التواصل: 01505295591
+                  هاتف: 01022539080 *** 01069900085
                 </div>
                 <div style={{ fontSize: 13, color: '#444' }}>
                   فاتورة رقم: {invoice.number}
@@ -190,7 +193,7 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
 
               {/* Center Side */}
               <div style={{ textAlign: 'center', flex: 1 }}>
-                <img src={logoImage} alt="FOX Logo" style={{ height: 160, objectFit: 'contain', margin: '0 auto' }} />
+                <img src={logoImage} alt="الطحان جروب" style={{ width: '100%', height: 'auto', objectFit: 'contain', margin: '0 auto' }} />
 
                 <div style={{ fontSize: 16, color: '#666', marginTop: 8 }}>
                   {invoice.status === 'مرتجع'

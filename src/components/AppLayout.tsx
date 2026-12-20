@@ -47,8 +47,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 bg-card border-b border-border">
         <div className="h-16 px-4 lg:px-6 flex items-center gap-3">
           <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="الرئيسية">
-            <span className="grid place-items-center size-10 rounded-xl bg-primary text-primary-foreground text-lg font-bold">ف</span>
-            <span className="hidden sm:block font-bold text-lg">فوكس</span>
+            <span className="grid place-items-center size-10 rounded-xl bg-primary text-primary-foreground text-lg font-bold">ط</span>
+            <span className="hidden sm:block font-bold text-lg">الطحان جروب</span>
           </Link>
 
           {!isHome && (
