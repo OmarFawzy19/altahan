@@ -22,9 +22,6 @@ export const CATEGORIES = [
   { value: 'عمال', label: 'عمال' },
   { value: 'كهرباء', label: 'كهرباء' },
   { value: 'مياه', label: 'مياه' },
-  { value: 'البيت', label: 'البيت' },
-  { value: 'يوسف', label: 'يوسف' },
-  { value: 'الحج محمد', label: 'الحج محمد' },
   { value: 'أخرى', label: 'أخرى' },
 ];
 
@@ -34,13 +31,20 @@ export const CATEGORY_ICONS: Record<string, string> = {
   'عمال': '👷',
   'كهرباء': '⚡',
   'مياه': '💧',
-  'البيت': '🏡',
-  'يوسف': '👦',
-  'الحج محمد': '👨‍🦳',
   'أخرى': '📌',
 };
 
 type PeriodPreset = 'last_month' | 'last_3_months' | 'last_6_months';
+
+// Suggestions for the free-text category box: the defaults plus every category
+// already used, so old entries stay searchable.
+function useCategorySuggestions() {
+  const [used, setUsed] = useState<string[]>([]);
+  useEffect(() => {
+    ExpensesAPI.list().then(list => setUsed(Array.from(new Set(list.map(e => e.category).filter(Boolean))))).catch(() => {});
+  }, []);
+  return Array.from(new Set([...CATEGORIES.map(c => c.value), ...used]));
+}
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -52,6 +56,7 @@ export default function ExpensesPage() {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const categorySuggestions = useCategorySuggestions();
 
   // Date filter
   const [activePeriod, setActivePeriod] = useState<PeriodPreset | 'custom' | 'all'>('all');
@@ -89,13 +94,13 @@ export default function ExpensesPage() {
   useEffect(() => { load(); }, [activePeriod, dateFrom, dateTo]);
 
   const handleAdd = async () => {
-    if (!category) { toast.error('يرجى اختيار التصنيف'); return; }
+    if (!category.trim()) { toast.error('اكتب الصنف'); return; }
     const amt = Number(amount);
     if (!amt || amt <= 0) { toast.error('يرجى إدخال مبلغ صحيح'); return; }
 
     setSubmitting(true);
     try {
-      await ExpensesAPI.add({ category, amount: amt, note: note || undefined });
+      await ExpensesAPI.add({ category: category.trim(), amount: amt, note: note || undefined });
       toast.success(`تم إضافة مصروف: ${category} — ${formatCurrency(amt)}`);
       setCategory('');
       setAmount('');
@@ -193,19 +198,17 @@ export default function ExpensesPage() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div>
-              <Label>التصنيف *</Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder="اختر التصنيف..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map(c => (
-                    <SelectItem key={c.value} value={c.value}>
-                      {CATEGORY_ICONS[c.value]} {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="expense-category">الصنف *</Label>
+              <Input
+                id="expense-category"
+                list="expense-category-list"
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                placeholder="اكتب الصنف، مثلاً: نقل"
+              />
+              <datalist id="expense-category-list">
+                {categorySuggestions.map(c => <option key={c} value={c} />)}
+              </datalist>
             </div>
             <div>
               <Label>المبلغ (ج.م) *</Label>
@@ -416,6 +419,7 @@ export default function ExpensesPage() {
 
 // ── Expense Statement Modal ──────────────────────────────────────────────
 function ExpenseStatementModal() {
+  const categorySuggestions = useCategorySuggestions();
   const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState<Expense[]>([]);
   const [total, setTotal] = useState(0);
@@ -523,7 +527,7 @@ function ExpenseStatementModal() {
                 <SelectTrigger className="w-40 bg-background"><SelectValue placeholder="الكل" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">الكل</SelectItem>
-                  {CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                  {categorySuggestions.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
