@@ -55,6 +55,38 @@ exports.list = (req, res) => {
   }
 };
 
+// POST /api/wallet/adjust — set the wallet to the real cash on hand.
+// Records the difference as an 'adjustment' transaction so the statement stays
+// consistent. Does not touch profit, customers, suppliers or inventory.
+exports.adjust = (req, res) => {
+  try {
+    const { newBalance, note, password } = req.body || {};
+    const wallet = db.prepare('SELECT password FROM wallets WHERE id = 1').get();
+    if (!wallet) return res.status(404).json({ error: 'Wallet not found' });
+    if (String(password ?? '') !== String(wallet.password ?? '123456')) {
+      return res.status(403).json({ error: 'كلمة السر غير صحيحة' });
+    }
+
+    const target = Number(newBalance);
+    if (newBalance === '' || newBalance == null || !Number.isFinite(target) || target < 0) {
+      return res.status(400).json({ error: 'اكتب رصيد صحيح (صفر أو أكثر)' });
+    }
+
+    const current = db.prepare(`SELECT COALESCE(SUM(CASE WHEN type = 'in' THEN amount ELSE -amount END), 0) AS total FROM wallet_transactions WHERE wallet_id = 1`).get().total;
+    const diff = Math.round((target - current) * 100) / 100;
+    if (diff === 0) return res.status(400).json({ error: 'الرصيد الجديد هو نفس الرصيد الحالي' });
+
+    const description = note && String(note).trim() ? `تسوية رصيد: ${String(note).trim()}` : 'تسوية رصيد';
+    db.transaction(() => {
+      exports.updateBalance(1, diff, diff > 0 ? 'in' : 'out', 'adjustment', null, description);
+    })();
+
+    res.json({ success: true, balance: target, difference: diff });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 // GET /api/wallet/statement — full wallet statement with running balance
 exports.getStatement = (req, res) => {
   try {
@@ -128,6 +160,7 @@ exports.getStatement = (req, res) => {
         case 'withdrawal': typeLabel = 'سحب شخصي'; break;
         case 'expense':    typeLabel = 'مصروف'; break;
         case 'transfer':   typeLabel = 'تحويل'; break;
+        case 'adjustment': typeLabel = 'تسوية رصيد'; break;
         default:           typeLabel = tx.source; break;
       }
 

@@ -146,6 +146,8 @@ export const WalletAPI = {
     return req<WalletStatement>(`/wallet/statement${qs}`);
   },
   getTransactions: () => req<WalletTransaction[]>('/wallet/transactions'),
+  adjust: (newBalance: number, note: string, password: string) =>
+    req<{ success: boolean; balance: number; difference: number }>('/wallet/adjust', { method: 'POST', body: JSON.stringify({ newBalance, note, password }) }),
 };
 
 // ── Personal Accounts ──────────────────────────────────────────────────────

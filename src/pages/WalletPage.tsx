@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { toast } from 'sonner';
 import { Wallet as WalletIcon, TrendingUp, TrendingDown, CalendarDays, RotateCcw } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type PeriodPreset = 'last_month' | 'last_3_months' | 'last_6_months';
 
@@ -22,6 +23,36 @@ export default function WalletPage() {
   const [activePeriod, setActivePeriod] = useState<PeriodPreset | 'custom' | 'all'>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+
+  // Balance adjustment
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [newBalance, setNewBalance] = useState('');
+  const [adjustNote, setAdjustNote] = useState('');
+  const [adjustPassword, setAdjustPassword] = useState('');
+  const [adjustError, setAdjustError] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
+
+  const openAdjust = () => {
+    setNewBalance(String(wallet?.balance ?? 0));
+    setAdjustNote(''); setAdjustPassword(''); setAdjustError('');
+    setAdjustOpen(true);
+  };
+
+  const submitAdjust = async () => {
+    setAdjusting(true); setAdjustError('');
+    try {
+      const res = await WalletAPI.adjust(Number(newBalance), adjustNote, adjustPassword);
+      toast.success(`تم ضبط الرصيد إلى ${formatCurrency(res.balance)}`);
+      setAdjustOpen(false);
+      load();
+    } catch (err: any) {
+      setAdjustError(err.message);
+    } finally {
+      setAdjusting(false);
+    }
+  };
+
+  const adjustDiff = (Number(newBalance) || 0) - (wallet?.balance || 0);
 
   const load = async () => {
     setLoading(true);
@@ -67,7 +98,44 @@ export default function WalletPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-foreground mb-6">كشف حساب المحفظة</h1>
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <h1 className="text-2xl font-semibold text-foreground">كشف حساب المحفظة</h1>
+        <Button variant="outline" onClick={openAdjust} disabled={loading}>ضبط الرصيد</Button>
+      </div>
+
+      <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ضبط رصيد المحفظة</DialogTitle>
+            <DialogDescription>اكتب الرصيد الصحيح اللي في الخزنة فعلاً. الفرق هيتسجّل في الكشف كـ "تسوية رصيد"، ومش بيأثر على الأرباح ولا حسابات العملاء والموردين.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="text-sm text-muted-foreground">الرصيد الحالي: <span className="font-semibold text-foreground tabular-nums">{formatCurrency(wallet?.balance || 0)}</span></div>
+            <div>
+              <Label htmlFor="new-balance">الرصيد الجديد</Label>
+              <Input id="new-balance" type="number" min="0" value={newBalance} onChange={e => setNewBalance(e.target.value)} className="mt-1" autoFocus />
+              {newBalance !== '' && adjustDiff !== 0 && (
+                <p className={`text-sm mt-1 tabular-nums ${adjustDiff > 0 ? 'text-success' : 'text-destructive'}`}>
+                  {adjustDiff > 0 ? 'هيتضاف' : 'هيتخصم'} {formatCurrency(Math.abs(adjustDiff))}
+                </p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="adjust-note">السبب (اختياري)</Label>
+              <Input id="adjust-note" value={adjustNote} onChange={e => setAdjustNote(e.target.value)} placeholder="مثلاً: جرد الخزنة آخر اليوم" className="mt-1" />
+            </div>
+            <div>
+              <Label htmlFor="adjust-password">كلمة سر المحفظة</Label>
+              <Input id="adjust-password" type="password" value={adjustPassword} onChange={e => setAdjustPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitAdjust(); }} className="mt-1" />
+            </div>
+            {adjustError && <p className="text-sm text-destructive">{adjustError}</p>}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button onClick={submitAdjust} disabled={adjusting || newBalance === '' || !adjustPassword}>{adjusting ? 'جاري الحفظ...' : 'حفظ الرصيد'}</Button>
+            <Button variant="ghost" onClick={() => setAdjustOpen(false)}>إلغاء</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Balance Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
