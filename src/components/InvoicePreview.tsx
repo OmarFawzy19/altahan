@@ -169,6 +169,8 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         {/* Invoice content */}
         <div ref={printRef} className="p-8">
           <div className="invoice-container">
+            <img src={logoImage} alt="الطحان جروب" style={{ width: '100%', height: 'auto', display: 'block', marginBottom: 20, borderRadius: 8 }} />
+
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 20, borderBottom: '3px solid #2a211b' }}>
 
@@ -193,9 +195,7 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
 
               {/* Center Side */}
               <div style={{ textAlign: 'center', flex: 1 }}>
-                <img src={logoImage} alt="الطحان جروب" style={{ width: '100%', height: 'auto', objectFit: 'contain', margin: '0 auto' }} />
-
-                <div style={{ fontSize: 16, color: '#666', marginTop: 8 }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: '#2a211b', marginTop: 8 }}>
                   {invoice.status === 'مرتجع'
                     ? (invoice.type === 'purchase' ? 'فاتورة مرتجع مشتريات' : 'فاتورة مرتجع مبيعات')
                     : (invoice.type === 'purchase' ? 'فاتورة شراء' : 'فاتورة بيع')}

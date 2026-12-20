@@ -21,7 +21,12 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error(err.error || "Request failed");
   }
-  return res.json();
+  const data = await res.json();
+  // Any save/edit/delete may move money: tell the header to refresh the wallet.
+  if (options?.method && options.method !== "GET") {
+    window.dispatchEvent(new Event("app:data-changed"));
+  }
+  return data;
 }
 
 // ── Date Filter Helpers ───────────────────────────────────────────────────────
@@ -164,7 +169,7 @@ export const PersonalAccountsAPI = {
 
 // ── Settings ───────────────────────────────────────────────────────────────
 export const SettingsAPI = {
-  backup: () => req<{ success: boolean; message: string; filename: string }>("/settings/backup", { method: "POST" }),
+  backup: (extraDir?: string) => req<{ success: boolean; message: string; filename: string; copiedTo?: string }>("/settings/backup", { method: "POST", body: JSON.stringify({ extraDir }) }),
   resetSystem: (password: string) => req<{ success: boolean; message: string }>("/settings/reset-system", { method: "POST", body: JSON.stringify({ password }) }),
   exportCustomersUrl: `${BASE}/settings/export/customers`,
   exportSuppliersUrl: `${BASE}/settings/export/suppliers`,

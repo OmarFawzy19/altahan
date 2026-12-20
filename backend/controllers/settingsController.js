@@ -38,6 +38,17 @@ exports.backupDatabase = async (req, res) => {
     // .backup is safe and locks correctly while reading
     await db.backup(backupPath);
 
+    // Optional second copy, e.g. into the Google Drive for Desktop folder.
+    const extraDir = req.body && req.body.extraDir;
+    if (extraDir) {
+      if (!fs.existsSync(extraDir) || !fs.statSync(extraDir).isDirectory()) {
+        return res.status(400).json({ error: 'فولدر جوجل درايف غير موجود: ' + extraDir });
+      }
+      const extraPath = path.join(extraDir, backupFileName);
+      fs.copyFileSync(backupPath, extraPath);
+      return res.json({ success: true, message: 'تم حفظ النسخة على جوجل درايف', filename: backupFileName, copiedTo: extraPath });
+    }
+
     res.json({ success: true, message: 'Backup created successfully', filename: backupFileName });
   } catch (err) {
     console.error('Backup failed:', err);

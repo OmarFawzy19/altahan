@@ -24,9 +24,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [wallet, setWallet] = useState<number | null>(null);
   const isHome = location.pathname === '/';
 
-  // Refresh the wallet figure whenever the user moves between screens.
+  // Refresh the wallet figure on every screen change and right after any save.
   useEffect(() => {
-    WalletAPI.get().then(w => setWallet(Number(w?.balance || 0))).catch(() => setWallet(null));
+    const load = () => WalletAPI.get().then(w => setWallet(Number(w?.balance || 0))).catch(() => setWallet(null));
+    load();
+    window.addEventListener('app:data-changed', load);
+    return () => window.removeEventListener('app:data-changed', load);
   }, [location.pathname]);
 
   // F1–F4 open the main cashier screens from anywhere.

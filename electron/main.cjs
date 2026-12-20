@@ -113,6 +113,28 @@ ipcMain.handle('print-to-pdf', async (event, htmlContent) => {
   }
 });
 
+// ── Pick a folder for backups (defaults to the Google Drive folder) ─────────
+function findGoogleDriveFolder() {
+  const names = ['My Drive', 'محرك أقراصي', 'Mon Drive', 'Meine Ablage'];
+  for (const letter of 'GHIJKLMNOPQRSTUVWXYZDEF') {
+    for (const name of names) {
+      const p = `${letter}:\\${name}`;
+      try { if (fs.existsSync(p)) return p; } catch (_) {}
+    }
+  }
+  const legacy = path.join(app.getPath('home'), 'Google Drive');
+  return fs.existsSync(legacy) ? legacy : undefined;
+}
+
+ipcMain.handle('choose-backup-folder', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog({
+    title: 'اختر فولدر جوجل درايف لحفظ النسخ الاحتياطية',
+    defaultPath: findGoogleDriveFolder(),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  return canceled || !filePaths.length ? null : filePaths[0];
+});
+
 // ── Restore Database from Backup ───────────────────────────────────────────
 ipcMain.handle('restore-database', async () => {
   try {

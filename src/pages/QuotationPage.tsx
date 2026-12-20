@@ -150,6 +150,7 @@ export default function QuotationPage() {
       </head>
       <body>
         <div class="invoice-container">
+          <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
               <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">شركه الطحان لتجارة وتوريد الادوات الصحية</div>
@@ -159,8 +160,7 @@ export default function QuotationPage() {
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
             <div style="text-align:center;flex:1">
-              <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;object-fit:contain;margin:0 auto;display:block" />
-              <div style="font-size:16px;color:#666;margin-top:8px">عرض سعر</div>
+              <div style="font-size:22px;font-weight:700;color:#2a211b;margin-top:8px">عرض سعر</div>
             </div>
             <div style="width:200px"></div>
           </div>
@@ -245,6 +245,7 @@ export default function QuotationPage() {
       </head>
       <body>
         <div class="invoice-container">
+          <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
               <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">شركه الطحان لتجارة وتوريد الادوات الصحية</div>
@@ -254,8 +255,7 @@ export default function QuotationPage() {
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
             <div style="text-align:center;flex:1">
-              <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;object-fit:contain;margin:0 auto;display:block" />
-              <div style="font-size:16px;color:#666;margin-top:8px">عرض سعر</div>
+              <div style="font-size:22px;font-weight:700;color:#2a211b;margin-top:8px">عرض سعر</div>
             </div>
             <div style="width:200px"></div>
           </div>

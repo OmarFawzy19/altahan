@@ -16,6 +16,7 @@ export default function PurchaseInvoicePage() {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [selectedProduct, setSelectedProduct] = useState('');
   const [qty, setQty] = useState('');
+  const [price, setPrice] = useState('');
   const [paid, setPaid] = useState('');
   const [discount, setDiscount] = useState('');
   const [paymentSource, setPaymentSource] = useState<'wallet' | 'external'>('wallet');
@@ -35,9 +36,11 @@ export default function PurchaseInvoicePage() {
     const product = supplier.products.find(p => p.id === selectedProduct);
     if (!product) return;
     const quantity = Number(qty);
+    const unitPrice = price === '' ? product.purchasePrice : Number(price);
+    if (!unitPrice || unitPrice <= 0) { toast.error('سعر الشراء يجب أن يكون أكبر من صفر'); return; }
 
     setItems(prev => {
-      const existingItemIndex = prev.findIndex(item => item.productId === product.id);
+      const existingItemIndex = prev.findIndex(item => item.productId === product.id && item.unitPrice === unitPrice);
       if (existingItemIndex > -1) {
         const newItems = [...prev];
         const existingItem = newItems[existingItemIndex];
@@ -49,10 +52,15 @@ export default function PurchaseInvoicePage() {
         };
         return newItems;
       }
-      return [...prev, { productId: product.id, productName: product.name, quantity, unitPrice: product.purchasePrice, total: quantity * product.purchasePrice }];
+      return [...prev, { productId: product.id, productName: product.name, quantity, unitPrice, total: quantity * unitPrice }];
     });
 
-    setSelectedProduct(''); setQty('');
+    setSelectedProduct(''); setQty(''); setPrice('');
+  };
+
+  const updateItemPrice = (idx: number, value: string) => {
+    const unitPrice = Number(value) || 0;
+    setItems(prev => prev.map((item, i) => i === idx ? { ...item, unitPrice, total: item.quantity * unitPrice } : item));
   };
 
   const handleSubmit = async () => {
@@ -107,13 +115,14 @@ export default function PurchaseInvoicePage() {
               <div className="border-t border-border pt-4">
                 <Label className="text-base font-semibold">إضافة منتجات</Label>
                 <div className="flex gap-2 mt-2">
-                  <Select value={selectedProduct} onValueChange={setSelectedProduct}>
+                  <Select value={selectedProduct} onValueChange={v => { setSelectedProduct(v); const p = supplier.products.find(x => x.id === v); setPrice(p ? String(p.purchasePrice) : ''); }}>
                     <SelectTrigger className="flex-1"><SelectValue placeholder="اختر المنتج" /></SelectTrigger>
                     <SelectContent>
                       {supplier.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name} - {formatCurrency(p.purchasePrice)}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Input value={qty} onChange={e => setQty(e.target.value)} type="number" placeholder="الكمية" className="w-24" />
+                  <Input value={price} onChange={e => setPrice(e.target.value)} type="number" placeholder="سعر الشراء" className="w-28" />
                   <Button type="button" onClick={addItemToInvoice}><Plus className="w-4 h-4" /></Button>
                 </div>
               </div>
@@ -133,7 +142,7 @@ export default function PurchaseInvoicePage() {
                         <tr key={idx} className="border-b border-border/50">
                           <td className="py-2">{item.productName}</td>
                           <td className="py-2">{item.quantity}</td>
-                          <td className="py-2">{formatCurrency(item.unitPrice)}</td>
+                          <td className="py-2"><Input value={item.unitPrice || ''} onChange={e => updateItemPrice(idx, e.target.value)} type="number" min="0" className="w-28 h-8" /></td>
                           <td className="py-2">{formatCurrency(item.total)}</td>
                           <td className="py-2"><button onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}><Trash2 className="w-4 h-4 text-destructive" /></button></td>
                         </tr>

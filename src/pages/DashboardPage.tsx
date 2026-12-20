@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Database, Download, Upload, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { Database, Download, Upload, AlertTriangle, ArrowLeft, CloudUpload } from 'lucide-react';
 import { tileGroups } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
@@ -28,6 +28,21 @@ export default function DashboardPage() {
   // Reset System State
   const [resetOpen, setResetOpen] = useState(false);
   const [resetPassword, setResetPassword] = useState('');
+  const [driveFolder, setDriveFolder] = useState(() => localStorage.getItem('driveBackupFolder') || '');
+
+  const backupToDrive = async (pickNew: boolean) => {
+    let folder = driveFolder;
+    if (!folder || pickNew) {
+      const picked = await window.electronAPI?.chooseBackupFolder?.();
+      if (!picked) return;
+      folder = picked;
+      localStorage.setItem('driveBackupFolder', folder);
+      setDriveFolder(folder);
+    }
+    SettingsAPI.backup(folder)
+      .then(res => toast.success(res.message, { description: res.copiedTo }))
+      .catch(err => toast.error(err.message));
+  };
 
   const load = () => {
     setLoading(true);
@@ -193,6 +208,20 @@ export default function DashboardPage() {
             <Database className="size-4" />
             نسخ احتياطي
           </Button>
+
+          {window.electronAPI?.chooseBackupFolder && (
+            <>
+              <Button variant="outline" className="gap-2" onClick={() => backupToDrive(false)}>
+                <CloudUpload className="size-4" />
+                نسخ على جوجل درايف
+              </Button>
+              {driveFolder && (
+                <Button variant="ghost" className="text-xs text-muted-foreground" onClick={() => backupToDrive(true)} title={driveFolder}>
+                  تغيير فولدر الدرايف
+                </Button>
+              )}
+            </>
+          )}
 
           {window.electronAPI?.restoreDatabase && (
             <AlertDialog>
