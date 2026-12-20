@@ -2,7 +2,7 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
-const DB_PATH = path.join(__dirname, 'data', 'fox_pos.db');
+const DB_PATH = path.join(__dirname, 'data', 'al_tahan.db');
 if (!fs.existsSync(DB_PATH)) {
   console.error("Database not found at:", DB_PATH);
   process.exit(1);

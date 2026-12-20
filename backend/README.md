@@ -1,6 +1,6 @@
-# Fox POS — Backend
+# Al Tahan Group — Backend
 
-Node.js + Express + SQLite REST API for the Fox POS frontend.
+Node.js + Express + SQLite REST API for the Al Tahan Group frontend.
 
 ## Quick Start
 

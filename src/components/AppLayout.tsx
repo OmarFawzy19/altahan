@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Wallet } from 'lucide-react';
 import { WalletAPI } from '@/lib/api';
+import logoImage from '@/assets/tahan-logo.png';
 import { formatCurrency } from '@/lib/formatters';
 import { allTiles } from '@/lib/nav';
 
@@ -50,7 +51,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 bg-card border-b border-border">
         <div className="h-16 px-4 lg:px-6 flex items-center gap-3">
           <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="الرئيسية">
-            <span className="grid place-items-center size-10 rounded-xl bg-primary text-primary-foreground text-lg font-bold">ط</span>
+            <img src={logoImage} alt="" className="size-10 rounded-xl border border-border bg-white object-contain" />
             <span className="hidden sm:block font-bold text-lg">الطحان جروب</span>
           </Link>
 

@@ -30,6 +30,8 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
+    title: 'الطحان جروب',
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -48,8 +50,8 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   process.env.PORT = '3001'
-  process.env.DB_PATH = path.join(app.getPath('userData'), 'database.sqlite')
-  process.env.BACKUP_DIR = path.join(app.getPath('userData'), 'backups')
+  // Packaged app keeps its data in Documents so a reinstall never touches it.
+  if (!isDev) process.env.APP_DATA_DIR = path.join(app.getPath('documents'), 'Al Tahan Group')
   require('../backend/server.js')
 
   try {
@@ -150,14 +152,15 @@ ipcMain.handle('restore-database', async () => {
     }
 
     const selectedFile = filePaths[0];
-    const dbPath = path.join(process.cwd(), 'data', 'fox_pos.db');
+    const dbModule = require('../backend/db/database');
+    const dbPath = dbModule.DB_PATH;
 
     // 2. Create a safety backup of the current database before replacing
-    const backupDir = path.join(process.cwd(), 'backups');
+    const backupDir = dbModule.BACKUP_DIR;
     if (!fs.existsSync(backupDir)) {
       fs.mkdirSync(backupDir, { recursive: true });
     }
-    const safetyBackupPath = path.join(backupDir, `fox_pos_pre_restore_${Date.now()}.db`);
+    const safetyBackupPath = path.join(backupDir, `al_tahan_pre_restore_${Date.now()}.db`);
 
     // 3. Close the database connection
     const db = require('../backend/db/database');

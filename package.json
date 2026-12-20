@@ -1,9 +1,9 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "al-tahan-group",
   "private": true,
   "version": "1.0.0",
-  "description": "Fox POS - نظام إدارة الأعمال",
-  "author": "Your Name",
+  "description": "الطحان جروب - نظام إدارة الأعمال",
+  "author": "Al Tahan Group",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -106,8 +106,8 @@
     "wait-on": "^9.0.4"
   },
   "build": {
-    "appId": "com.yourcompany.fox-pos",
-    "productName": "Fox POS",
+    "appId": "com.altahan.pos",
+    "productName": "Al Tahan Group",
     "directories": {
       "output": "release"
     },
@@ -123,7 +123,12 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "shortcutName": "الطحان جروب",
+      "uninstallDisplayName": "الطحان جروب"
     }
   }
 }

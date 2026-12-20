@@ -1,7 +1,7 @@
 {
   "name": "fox-pos-backend",
   "version": "1.0.0",
-  "description": "Fox POS REST API — Node.js + Express + SQLite",
+  "description": "Al Tahan Group REST API — Node.js + Express + SQLite",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

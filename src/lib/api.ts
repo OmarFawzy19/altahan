@@ -1,5 +1,5 @@
 // src/lib/api.ts
-// API client for Fox POS backend
+// API client for the Al Tahan Group backend
 
 // Declare window type for TypeScript
 declare global {

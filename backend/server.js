@@ -1,4 +1,4 @@
-// server.js — Fox POS Backend Entry Point
+// server.js — Al Tahan Group Backend Entry Point
 const express = require('express');
 const cors    = require('cors');
 const setupDatabase = require('./db/setup');
@@ -49,20 +49,20 @@ app.use((err, req, res, next) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 app.listen(PORT, () => {
-  console.log(`🦊 Fox POS Backend running on http://localhost:${PORT}`);
+  console.log(`Al Tahan Group backend running on http://localhost:${PORT}`);
   console.log(`   API base: http://localhost:${PORT}/api`);
   
   // ── Auto Backup (Run every 24 hours) ────────────────────────
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
   setInterval(async () => {
     try {
-      const backupDir = process.env.BACKUP_DIR || path.join(__dirname, '../backups');
+      const backupDir = process.env.BACKUP_DIR || db.BACKUP_DIR;
       if (!fs.existsSync(backupDir)) {
         fs.mkdirSync(backupDir, { recursive: true });
       }
       const date = new Date();
       const formattedDate = date.toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      const backupPath = path.join(backupDir, `fox_pos_auto_${formattedDate}.db`);
+      const backupPath = path.join(backupDir, `al_tahan_auto_${formattedDate}.db`);
       
       console.log(`[Auto-Backup] Starting daily backup to ${backupPath}`);
       await db.backup(backupPath);

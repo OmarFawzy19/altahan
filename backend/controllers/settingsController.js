@@ -25,14 +25,14 @@ function generateCSV(headers, rows) {
 // POST /api/settings/backup
 exports.backupDatabase = async (req, res) => {
   try {
-    const backupDir = path.join(process.cwd(), 'backups');
+    const backupDir = db.BACKUP_DIR;
     if (!fs.existsSync(backupDir)) {
       fs.mkdirSync(backupDir, { recursive: true });
     }
 
     const date = new Date();
     const formattedDate = date.toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const backupFileName = `fox_pos_${formattedDate}.db`;
+    const backupFileName = `al_tahan_${formattedDate}.db`;
     const backupPath = path.join(backupDir, backupFileName);
 
     // .backup is safe and locks correctly while reading
