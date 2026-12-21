@@ -47,6 +47,31 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
+// Safety copy the first time a new app version opens this database, before
+// setup.js runs any table changes. Keeps the last 5 of these copies.
+function backupOnVersionChange() {
+  const version = process.env.APP_VERSION;
+  if (!version) return;
+  const marker = path.join(DB_DIR, 'app_version.txt');
+  const previous = fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim() : null;
+  if (previous === version) return;
+  try {
+    const hasData = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table'").get().n > 0;
+    if (hasData) {
+      if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      db.pragma('wal_checkpoint(TRUNCATE)');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `al_tahan_before_v${version}_${stamp}.db`));
+      const old = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith('al_tahan_before_v')).sort();
+      for (const f of old.slice(0, Math.max(0, old.length - 5))) fs.unlinkSync(path.join(BACKUP_DIR, f));
+    }
+    fs.writeFileSync(marker, version);
+  } catch (err) {
+    console.error('[DB] Version backup failed:', err);
+  }
+}
+backupOnVersionChange();
+
 module.exports = db;
 module.exports.DB_PATH = DB_PATH;
 module.exports.DATA_ROOT = DATA_ROOT;

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { SettingsAPI } from '@/lib/api';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useUpdateState, updateStatusText } from '@/lib/updates';
 
 export default function DashboardPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -28,6 +29,7 @@ export default function DashboardPage() {
   // Reset System State
   const [resetOpen, setResetOpen] = useState(false);
   const [resetPassword, setResetPassword] = useState('');
+  const { state: updateState, version: appVersion } = useUpdateState();
   const [driveFolder, setDriveFolder] = useState(() => localStorage.getItem('driveBackupFolder') || '');
 
   const backupToDrive = async (pickNew: boolean) => {
@@ -274,6 +276,19 @@ export default function DashboardPage() {
             </DialogContent>
           </Dialog>
         </div>
+              {appVersion && (
+          <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <span>نسخة البرنامج: <span className="font-semibold text-foreground tabular-nums">{appVersion}</span></span>
+            <span>{updateStatusText(updateState)}</span>
+            {updateState?.status === 'ready' ? (
+              <Button size="sm" onClick={() => window.electronAPI?.installUpdate?.()}>ثبّت التحديث الآن</Button>
+            ) : (
+              <Button size="sm" variant="ghost" disabled={updateState?.status === 'checking' || updateState?.status === 'downloading'} onClick={() => window.electronAPI?.checkForUpdates?.()}>
+                دوّر على تحديث
+              </Button>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

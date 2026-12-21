@@ -52,6 +52,7 @@ app.whenReady().then(async () => {
   process.env.PORT = '3001'
   // Packaged app keeps its data in Documents so a reinstall never touches it.
   if (!isDev) process.env.APP_DATA_DIR = path.join(app.getPath('documents'), 'Al Tahan Group')
+  process.env.APP_VERSION = app.getVersion()
   require('../backend/server.js')
 
   try {
@@ -61,7 +62,43 @@ app.whenReady().then(async () => {
   }
 
   createWindow()
+  setupAutoUpdates()
 })
+
+// ── Auto updates from GitHub Releases (OmarFawzy19/altahan-releases) ────────
+// Downloads in the background and installs when the user closes the app, so
+// an update never interrupts a sale.
+let updateState = { status: 'idle', version: null, error: null }
+
+function sendUpdateState() {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update-state', updateState)
+}
+
+function setupAutoUpdates() {
+  if (isDev) return
+  const { autoUpdater } = require('electron-updater')
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('checking-for-update', () => { updateState = { status: 'checking', version: null, error: null }; sendUpdateState() })
+  autoUpdater.on('update-available', info => { updateState = { status: 'downloading', version: info.version, error: null }; sendUpdateState() })
+  autoUpdater.on('update-not-available', () => { updateState = { status: 'latest', version: null, error: null }; sendUpdateState() })
+  autoUpdater.on('update-downloaded', info => { updateState = { status: 'ready', version: info.version, error: null }; sendUpdateState() })
+  autoUpdater.on('error', err => { updateState = { status: 'error', version: null, error: String(err && err.message || err) }; sendUpdateState() })
+
+  checkForUpdates = () => autoUpdater.checkForUpdates().catch(() => {})
+  installUpdate = () => autoUpdater.quitAndInstall(false, true)
+  checkForUpdates()
+  setInterval(checkForUpdates, 4 * 60 * 60 * 1000)
+}
+
+// In development there is nothing to update; the handlers just report 'idle'.
+let checkForUpdates = async () => {}
+let installUpdate = () => {}
+ipcMain.handle('check-for-updates', async () => { await checkForUpdates(); return updateState })
+ipcMain.handle('install-update', () => { installUpdate() })
+
+ipcMain.handle('app-version', () => app.getVersion())
+ipcMain.handle('update-state', () => updateState)
 
 app.on('window-all-closed', () => {
 

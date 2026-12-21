@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Wallet } from 'lucide-react';
 import { WalletAPI } from '@/lib/api';
 import logoImage from '@/assets/tahan-logo.png';
+import { useUpdateState } from '@/lib/updates';
 import { formatCurrency } from '@/lib/formatters';
 import { allTiles } from '@/lib/nav';
 
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const now = useClock();
   const [wallet, setWallet] = useState<number | null>(null);
+  const { state: update } = useUpdateState();
   const isHome = location.pathname === '/';
 
   // Refresh the wallet figure on every screen change and right after any save.
@@ -69,6 +71,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           <div className="mr-auto flex items-center gap-3">
+            {update?.status === 'ready' && (
+              <button
+                type="button"
+                onClick={() => window.electronAPI?.installUpdate?.()}
+                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+                title="البرنامج هيقفل ويفتح تاني بالنسخة الجديدة"
+              >
+                تحديث جاهز ({update.version}) — ثبّت الآن
+              </button>
+            )}
             {wallet !== null && (
               <Link
                 to="/wallet"
