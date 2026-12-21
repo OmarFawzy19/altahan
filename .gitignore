@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build output and installers (published to altahan-releases instead)
+release/
+# Databases and backups hold real client data: never commit them
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+backups/
