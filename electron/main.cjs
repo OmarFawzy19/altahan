@@ -105,6 +105,43 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
+// Render the same HTML used for PDF and save it as one tall PNG image.
+ipcMain.handle('save-as-image', async (event, htmlContent, baseName) => {
+  let tempPath = null
+  let win = null
+  try {
+    const { canceled, filePath } = await dialog.showSaveDialog({
+      title: 'حفظ كصورة',
+      defaultPath: `${baseName || 'invoice'}_${Date.now()}.png`,
+      filters: [{ name: 'PNG', extensions: ['png'] }]
+    })
+    if (canceled || !filePath) return { success: false, message: 'Canceled' }
+
+    tempPath = path.join(app.getPath('temp'), `image_${Date.now()}.html`)
+    fs.writeFileSync(tempPath, htmlContent, 'utf-8')
+    win = new BrowserWindow({
+      show: false, width: 900, height: 1200,
+      webPreferences: { nodeIntegration: false, contextIsolation: true, offscreen: true }
+    })
+    await win.loadFile(tempPath)
+    // Wait for fonts/images, then size the window to the full page height.
+    await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true')
+    await new Promise(r => setTimeout(r, 300))
+    const height = await win.webContents.executeJavaScript('Math.ceil(document.documentElement.scrollHeight)')
+    win.setContentSize(900, Math.min(Math.max(height, 400), 16000))
+    await new Promise(r => setTimeout(r, 300))
+    const image = await win.webContents.capturePage()
+    fs.writeFileSync(filePath, image.toPNG())
+    return { success: true, filePath }
+  } catch (error) {
+    console.error('Image export error:', error)
+    return { success: false, error: 'حدث خطأ أثناء حفظ الصورة' }
+  } finally {
+    if (win) win.destroy()
+    if (tempPath) try { fs.unlinkSync(tempPath) } catch (_) {}
+  }
+})
+
 ipcMain.handle('print-to-pdf', async (event, htmlContent) => {
   try {
     const { canceled, filePath } = await dialog.showSaveDialog({

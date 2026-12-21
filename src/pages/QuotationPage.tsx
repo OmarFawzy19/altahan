@@ -10,12 +10,21 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, Printer, Download } from 'lucide-react';
+import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, Printer, Download, ImageDown } from 'lucide-react';
 import { toast } from 'sonner';
-import logoImage from '@/assets/tahan-banner.png';
+import { useCompanySettings, bannerSrc, esc } from '@/lib/company';
 
 export default function QuotationPage() {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const company = useCompanySettings();
+  const companyHeaderHtml = `
+              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">${esc(company.name)}</div>
+              ${company.address ? `<div style="font-size:13px;color:#444">${esc(company.address)}</div>` : ''}
+              ${company.phones ? `<div style="font-size:13px;font-weight:700;color:#2a211b">هاتف: ${esc(company.phones)}</div>` : ''}
+              ${company.extra ? `<div style="font-size:13px;color:#444">${esc(company.extra)}</div>` : ''}`;
+  const companyFooterHtml = company.footer
+    ? `<div style="margin-top:28px;padding-top:12px;border-top:1px solid #e0e0e0;text-align:center;font-size:14px;color:#666">${esc(company.footer)}</div>`
+    : '';
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -150,12 +159,10 @@ export default function QuotationPage() {
       </head>
       <body>
         <div class="invoice-container">
-          <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
+          <img src="${bannerSrc(company)}" alt="" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">شركه الطحان لتجارة وتوريد الادوات الصحية</div>
-              <div style="font-size:13px;color:#444">الجيزه المريوطيه فيصل</div>
-              <div style="font-size:13px;font-weight:700;color:#2a211b">هاتف: 01022539080 *** 01069900085</div>
+${companyHeaderHtml}
               <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
@@ -200,6 +207,7 @@ export default function QuotationPage() {
             </div>
             `}
           </div>
+          ${companyFooterHtml}
         </div>
       </body>
       </html>
@@ -212,7 +220,7 @@ export default function QuotationPage() {
   // ── Download PDF via Electron (fallback to print) ──
   const [generatingPDF, setGeneratingPDF] = useState<string | null>(null);
 
-  const handleDownloadPDF = async (q: Quotation) => {
+  const handleDownloadPDF = async (q: Quotation, asImage = false) => {
     if (!window.electronAPI?.printToPDF) {
       handlePrintQuotation(q);
       return;
@@ -245,12 +253,10 @@ export default function QuotationPage() {
       </head>
       <body>
         <div class="invoice-container">
-          <img src="${logoImage}" alt="الطحان جروب" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
+          <img src="${bannerSrc(company)}" alt="" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-              <div style="font-size:18px;font-weight:700;color:#2a211b;margin-top:4px">شركه الطحان لتجارة وتوريد الادوات الصحية</div>
-              <div style="font-size:13px;color:#444">الجيزه المريوطيه فيصل</div>
-              <div style="font-size:13px;font-weight:700;color:#2a211b">هاتف: 01022539080 *** 01069900085</div>
+${companyHeaderHtml}
               <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
               <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
             </div>
@@ -295,12 +301,15 @@ export default function QuotationPage() {
             </div>
             `}
           </div>
+          ${companyFooterHtml}
         </div>
       </body></html>`;
 
     try {
-      const result = await window.electronAPI.printToPDF(html);
-      if (result.success) toast.success('تم حفظ PDF بنجاح');
+      const result = asImage && window.electronAPI.saveAsImage
+        ? await window.electronAPI.saveAsImage(html, `عرض_سعر_${q.number}`)
+        : await window.electronAPI.printToPDF(html);
+      if (result.success) toast.success(asImage ? 'تم حفظ الصورة بنجاح' : 'تم حفظ PDF بنجاح');
       else if (result.error) toast.error(result.error);
     } catch {
       toast.error('حدث خطأ أثناء إنشاء PDF');
@@ -501,9 +510,22 @@ export default function QuotationPage() {
                       title="تحميل PDF"
                       disabled={generatingPDF === q.id}
                       onClick={() => handleDownloadPDF(q)}
+                      aria-label="تحميل PDF"
                     >
                       <Download className="w-4 h-4" />
                     </Button>
+                    {window.electronAPI?.saveAsImage && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="حفظ صورة"
+                        aria-label="حفظ صورة"
+                        disabled={generatingPDF === q.id}
+                        onClick={() => handleDownloadPDF(q, true)}
+                      >
+                        <ImageDown className="w-4 h-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"

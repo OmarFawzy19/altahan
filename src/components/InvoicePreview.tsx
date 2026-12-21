@@ -2,10 +2,10 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Invoice, InvoicesAPI } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Printer, Download } from 'lucide-react';
+import { Printer, Download, ImageDown } from 'lucide-react';
 import { useRef, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import logoImage from '@/assets/tahan-banner.png';
+import { useCompanySettings, bannerSrc } from '@/lib/company';
 
 interface InvoicePreviewProps {
   invoice: Invoice | null;
@@ -17,6 +17,8 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
   const printRef = useRef<HTMLDivElement>(null);
   const [totalDebt, setTotalDebt] = useState<number>(0);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isSavingImage, setIsSavingImage] = useState(false);
+  const company = useCompanySettings();
 
   // Fetch totalDebt when the invoice is opened
   useEffect(() => {
@@ -79,19 +81,8 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
     printWindow.print();
   };
 
-  const handleDownloadPDF = async () => {
-    const content = printRef.current;
-    if (!content) return;
-
-    if (!window.electronAPI || !window.electronAPI.printToPDF) {
-      // Fallback if not running inside Electron
-      handlePrint();
-      return;
-    }
-
-    setIsGeneratingPDF(true);
-    
-    const htmlString = `
+  // Same standalone HTML for PDF and image export.
+  const buildExportHtml = (content: HTMLDivElement) => `
       <html dir="rtl" lang="ar">
       <head>
         <meta charset="utf-8" />
@@ -129,6 +120,34 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
       </html>
     `;
 
+  const handleSaveImage = async () => {
+    const content = printRef.current;
+    if (!content || !window.electronAPI?.saveAsImage) return;
+    setIsSavingImage(true);
+    try {
+      const result = await window.electronAPI.saveAsImage(buildExportHtml(content), `فاتورة_${invoice.number}`);
+      if (result.success) toast.success('تم حفظ الفاتورة كصورة');
+      else if (result.error) toast.error(result.error);
+    } catch {
+      toast.error('حدث خطأ أثناء حفظ الصورة');
+    } finally {
+      setIsSavingImage(false);
+    }
+  };
+
+  const handleDownloadPDF = async () => {
+    const content = printRef.current;
+    if (!content) return;
+
+    if (!window.electronAPI || !window.electronAPI.printToPDF) {
+      // Fallback if not running inside Electron
+      handlePrint();
+      return;
+    }
+
+    setIsGeneratingPDF(true);
+    const htmlString = buildExportHtml(content);
+
     try {
       const result = await window.electronAPI.printToPDF(htmlString);
       if (result.success) {
@@ -163,13 +182,18 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
           <Button onClick={handleDownloadPDF} variant="outline" className="gap-2" disabled={isGeneratingPDF}>
             <Download className="w-4 h-4" /> {isGeneratingPDF ? 'جاري التوليد...' : 'تحميل PDF'}
           </Button>
+          {window.electronAPI?.saveAsImage && (
+            <Button onClick={handleSaveImage} variant="outline" className="gap-2" disabled={isSavingImage}>
+              <ImageDown className="w-4 h-4" /> {isSavingImage ? 'جاري الحفظ...' : 'حفظ صورة'}
+            </Button>
+          )}
           <Button onClick={onClose} variant="ghost" className="mr-auto">إغلاق</Button>
         </div>
 
         {/* Invoice content */}
         <div ref={printRef} className="p-8">
           <div className="invoice-container">
-            <img src={logoImage} alt="الطحان جروب" style={{ width: '100%', height: 'auto', display: 'block', marginBottom: 20, borderRadius: 8 }} />
+            <img src={bannerSrc(company)} alt={company.name} style={{ width: '100%', height: 'auto', display: 'block', marginBottom: 20, borderRadius: 8 }} />
 
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 20, borderBottom: '3px solid #2a211b' }}>
@@ -177,14 +201,23 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
               {/* Right Side */}
               <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 4, width: 200 }}>
                 <div style={{ fontSize: 18, fontWeight: 700, color: '#2a211b', marginTop: 4 }}>
-                  شركه الطحان لتجارة وتوريد الادوات الصحية
+                  {company.name}
                 </div>
-                <div style={{ fontSize: 13, color: '#444' }}>
-                  الجيزه المريوطيه فيصل
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#2a211b' }}>
-                  هاتف: 01022539080 *** 01069900085
-                </div>
+                {company.address && (
+                  <div style={{ fontSize: 13, color: '#444' }}>
+                    {company.address}
+                  </div>
+                )}
+                {company.phones && (
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#2a211b' }}>
+                    هاتف: {company.phones}
+                  </div>
+                )}
+                {company.extra && (
+                  <div style={{ fontSize: 13, color: '#444' }}>
+                    {company.extra}
+                  </div>
+                )}
                 <div style={{ fontSize: 13, color: '#444' }}>
                   فاتورة رقم: {invoice.number}
                 </div>
@@ -386,6 +419,12 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
                   <span>{debtLabel}</span>
                   <span>{formatCurrency(totalDebt)}</span>
                 </div>
+              </div>
+            )}
+
+            {company.footer && (
+              <div style={{ marginTop: 28, paddingTop: 12, borderTop: '1px solid #e0e0e0', textAlign: 'center', fontSize: 14, color: '#666' }}>
+                {company.footer}
               </div>
             )}
           </div>

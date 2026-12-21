@@ -171,6 +171,8 @@ export const PersonalAccountsAPI = {
 
 // ── Settings ───────────────────────────────────────────────────────────────
 export const SettingsAPI = {
+  getCompany: () => req<CompanySettings>("/settings/company"),
+  updateCompany: (data: Partial<CompanySettings>) => req<CompanySettings>("/settings/company", { method: "PUT", body: JSON.stringify(data) }),
   backup: (extraDir?: string) => req<{ success: boolean; message: string; filename: string; copiedTo?: string }>("/settings/backup", { method: "POST", body: JSON.stringify({ extraDir }) }),
   resetSystem: (password: string) => req<{ success: boolean; message: string }>("/settings/reset-system", { method: "POST", body: JSON.stringify({ password }) }),
   exportCustomersUrl: `${BASE}/settings/export/customers`,
@@ -346,3 +348,11 @@ export const ActionLogsAPI = {
   getLast: () => req<ActionLog>('/action-logs/last'),
   undo: () => req<{ success: boolean; message: string }>('/action-logs/undo', { method: 'POST' }),
 };
+export interface CompanySettings {
+  name: string;
+  address: string;
+  phones: string;
+  extra: string;   // e.g. commercial register / tax card, printed under the phones
+  footer: string;  // line printed at the bottom of invoices
+  banner: string;  // data URL; empty means the built-in Al Tahan banner
+}

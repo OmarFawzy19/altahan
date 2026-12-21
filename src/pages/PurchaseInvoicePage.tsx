@@ -9,6 +9,7 @@ import { formatCurrency, getPaymentStatus } from '@/lib/formatters';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import InvoicePreview from '@/components/InvoicePreview';
+import ProductCombobox from '@/components/ProductCombobox';
 
 export default function PurchaseInvoicePage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -115,12 +116,12 @@ export default function PurchaseInvoicePage() {
               <div className="border-t border-border pt-4">
                 <Label className="text-base font-semibold">إضافة منتجات</Label>
                 <div className="flex gap-2 mt-2">
-                  <Select value={selectedProduct} onValueChange={v => { setSelectedProduct(v); const p = supplier.products.find(x => x.id === v); setPrice(p ? String(p.purchasePrice) : ''); }}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="اختر المنتج" /></SelectTrigger>
-                    <SelectContent>
-                      {supplier.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name} - {formatCurrency(p.purchasePrice)}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <ProductCombobox
+                    className="flex-1"
+                    value={selectedProduct}
+                    onChange={v => { setSelectedProduct(v); const p = supplier.products.find(x => x.id === v); setPrice(p ? String(p.purchasePrice) : ''); }}
+                    options={supplier.products.map(p => ({ value: p.id, label: p.name, hint: formatCurrency(p.purchasePrice) }))}
+                  />
                   <Input value={qty} onChange={e => setQty(e.target.value)} type="number" placeholder="الكمية" className="w-24" />
                   <Input value={price} onChange={e => setPrice(e.target.value)} type="number" placeholder="سعر الشراء" className="w-28" />
                   <Button type="button" onClick={addItemToInvoice}><Plus className="w-4 h-4" /></Button>

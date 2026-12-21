@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react';
 import { CustomersAPI, SuppliersAPI, InventoryAPI, InvoicesAPI, WalletAPI, Customer, Supplier, InventoryItem, Invoice, WalletInfo } from '@/lib/api';
 import { formatCurrency } from '@/lib/formatters';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Database, Download, Upload, AlertTriangle, ArrowLeft, CloudUpload } from 'lucide-react';
+import { Database, Download, Upload, ArrowLeft, CloudUpload } from 'lucide-react';
 import { tileGroups } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
@@ -26,9 +23,6 @@ export default function DashboardPage() {
   const [wallet, setWallet] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Reset System State
-  const [resetOpen, setResetOpen] = useState(false);
-  const [resetPassword, setResetPassword] = useState('');
   const { state: updateState, version: appVersion } = useUpdateState();
   const [driveFolder, setDriveFolder] = useState(() => localStorage.getItem('driveBackupFolder') || '');
 
@@ -63,18 +57,6 @@ export default function DashboardPage() {
 
   useEffect(() => { load(); }, []);
 
-  const handleResetSystem = async () => {
-    if (!resetPassword) return toast.error('يرجى إدخال كلمة المرور');
-    try {
-      const res = await SettingsAPI.resetSystem(resetPassword);
-      toast.success(res.message);
-      setResetOpen(false);
-      setResetPassword('');
-      load(); // Reload dashboard stats
-    } catch (err: any) {
-      toast.error(err.message || 'Error occurred');
-    }
-  };
 
   const totalCustomerDebt = customers.reduce((sum, c) => sum + c.balance, 0);
   const totalSupplierDebt = suppliers.reduce((sum, s) => sum + s.balance, 0);
@@ -250,31 +232,6 @@ export default function DashboardPage() {
             <a href={SettingsAPI.exportSuppliersUrl} download><Download className="size-4" />تصدير الموردين</a>
           </Button>
 
-          <Dialog open={resetOpen} onOpenChange={v => { setResetOpen(v); if(!v) setResetPassword(''); }}>
-            <DialogTrigger asChild>
-              <Button variant="ghost" className="gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 sm:mr-auto">
-                <AlertTriangle className="size-4" />
-                إعادة ضبط النظام
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle className="text-destructive flex items-center gap-2">
-                  <AlertTriangle className="size-5"/> إعادة ضبط النظام بالكامل
-                </DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4 py-2">
-                <p className="text-sm text-muted-foreground">
-                  سيتم حذف جميع البيانات (العملاء، الموردين، الفواتير، المدفوعات، إلخ). لا يمكن التراجع عن هذا الإجراء.
-                </p>
-                <div>
-                  <Label htmlFor="reset-password">كلمة المرور للتأكيد</Label>
-                  <Input id="reset-password" type="password" value={resetPassword} onChange={e => setResetPassword(e.target.value)} placeholder="أدخل كلمة المرور" className="mt-1" />
-                </div>
-                <Button variant="destructive" className="w-full" onClick={handleResetSystem}>تأكيد الحذف</Button>
-              </div>
-            </DialogContent>
-          </Dialog>
         </div>
               {appVersion && (
           <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">

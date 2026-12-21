@@ -22,6 +22,44 @@ function generateCSV(headers, rows) {
   return BOM + csvHeaders + csvRows;
 }
 
+// ── Company settings ───────────────────────────────────────────────────────
+const COMPANY_KEYS = ['name', 'address', 'phones', 'extra', 'footer', 'banner'];
+
+// GET /api/settings/company
+exports.getCompany = (req, res) => {
+  try {
+    const rows = db.prepare('SELECT key, value FROM company_settings').all();
+    const out = {};
+    for (const k of COMPANY_KEYS) out[k] = '';
+    for (const r of rows) if (COMPANY_KEYS.includes(r.key)) out[r.key] = r.value || '';
+    res.json(out);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// PUT /api/settings/company — only the known keys are saved
+exports.updateCompany = (req, res) => {
+  try {
+    const body = req.body || {};
+    if (body.name !== undefined && !String(body.name).trim()) {
+      return res.status(400).json({ error: 'اسم الشركة مطلوب' });
+    }
+    if (body.banner && !/^data:image\/(png|jpe?g|webp);base64,/.test(body.banner)) {
+      return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (PNG أو JPG)' });
+    }
+    const upsert = db.prepare('INSERT INTO company_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    db.transaction(() => {
+      for (const k of COMPANY_KEYS) {
+        if (body[k] !== undefined) upsert.run(k, String(body[k]).trim());
+      }
+    })();
+    exports.getCompany(req, res);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 // POST /api/settings/backup
 exports.backupDatabase = async (req, res) => {
   try {

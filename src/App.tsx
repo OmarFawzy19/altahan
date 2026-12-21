@@ -18,6 +18,7 @@ import PersonalAccountsPage from "@/pages/PersonalAccountsPage";
 import PersonStatementPage from "@/pages/PersonStatementPage";
 import ExpensesPage from "@/pages/ExpensesPage";
 import ProfitReportPage from "@/pages/ProfitReportPage";
+import SettingsPage from "./pages/SettingsPage";
 import QuotationPage from "@/pages/QuotationPage";
 import SalesReturnPage from "@/pages/SalesReturnPage";
 import PurchaseReturnPage from "@/pages/PurchaseReturnPage";
@@ -50,6 +51,7 @@ const App = () => (
             <Route path="/quotations" element={<QuotationPage />} />
             <Route path="/sales-return" element={<SalesReturnPage />} />
             <Route path="/purchase-return" element={<PurchaseReturnPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AppLayout>

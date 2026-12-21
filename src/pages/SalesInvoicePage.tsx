@@ -9,6 +9,7 @@ import { formatCurrency, getPaymentStatus } from '@/lib/formatters';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import InvoicePreview from '@/components/InvoicePreview';
+import ProductCombobox from '@/components/ProductCombobox';
 
 export default function SalesInvoicePage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -129,12 +130,12 @@ export default function SalesInvoicePage() {
               <div className="border-t border-border pt-4">
                 <Label className="text-base font-semibold">إضافة منتجات من المخزن</Label>
                 <div className="flex gap-2 mt-2">
-                  <Select value={selectedProduct} onValueChange={v => { setSelectedProduct(v); const p = inventory.find(x => x.id === v); setPrice(p ? String(p.salePrice) : ''); }}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="اختر المنتج" /></SelectTrigger>
-                    <SelectContent>
-                      {availableProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name} (المتاح: {p.available_stock} | المخزون: {p.stock}) - {formatCurrency(p.salePrice)}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <ProductCombobox
+                    className="flex-1"
+                    value={selectedProduct}
+                    onChange={v => { setSelectedProduct(v); const p = inventory.find(x => x.id === v); setPrice(p ? String(p.salePrice) : ''); }}
+                    options={availableProducts.map(p => ({ value: p.id, label: p.name, hint: `المتاح: ${p.available_stock} · ${formatCurrency(p.salePrice)}` }))}
+                  />
                   <Input value={qty} onChange={e => setQty(e.target.value)} type="number" placeholder="الكمية" className="w-24" />
                   <Input value={price} onChange={e => setPrice(e.target.value)} type="number" placeholder="سعر البيع" className="w-28" />
                   <Button type="button" onClick={addItemToInvoice}><Plus className="w-4 h-4" /></Button>

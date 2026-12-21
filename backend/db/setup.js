@@ -168,6 +168,19 @@ function setupDatabase() {
     -- Seed Main Wallet if missing
     INSERT OR IGNORE INTO wallets (id, name, balance, allow_negative, password) 
     VALUES (1, 'Main Wallet', 0, 0, '123456');
+
+    -- Company details printed on invoices and quotations (editable in Settings)
+    CREATE TABLE IF NOT EXISTS company_settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT
+    );
+    INSERT OR IGNORE INTO company_settings (key, value) VALUES
+      ('name',    'شركه الطحان لتجارة وتوريد الادوات الصحية'),
+      ('address', 'الجيزه المريوطيه فيصل'),
+      ('phones',  '01022539080 *** 01069900085'),
+      ('extra',   ''),
+      ('footer',  'شكراً لتعاملكم معنا'),
+      ('banner',  '');
   `);
 
   // Add payment_source column if it doesn't exist (migration for existing DBs)

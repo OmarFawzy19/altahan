@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/formatters';
-import { Plus, Trash2, Edit } from 'lucide-react';
+import { Plus, Trash2, Edit, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function InventoryPage() {
@@ -18,6 +19,27 @@ export default function InventoryPage() {
   const [quantity, setQuantity] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
+  const [search, setSearch] = useState('');
+  const filtered = inventory.filter(i => i.name.toLowerCase().includes(search.trim().toLowerCase()));
+
+  // Saves a quantity typed straight into the table (on Enter or leaving the box).
+  const saveQuantity = async (item: InventoryItem, value: string) => {
+    const qty = Number(value);
+    if (value.trim() === '' || !Number.isFinite(qty) || qty < 0) {
+      toast.error('الكمية لازم تكون رقم صفر أو أكثر');
+      return false;
+    }
+    if (qty === item.quantity) return true;
+    try {
+      await InventoryAPI.update(item.id, { quantity: qty });
+      setInventory(prev => prev.map(i => i.id === item.id ? { ...i, quantity: qty } : i));
+      toast.success(`${item.name}: الكمية بقت ${qty}`);
+      return true;
+    } catch (err: any) {
+      toast.error(err.message);
+      return false;
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -74,6 +96,13 @@ export default function InventoryPage() {
         </Dialog>
       </div>
 
+      {!loading && inventory.length > 0 && (
+        <div className="relative mb-4 max-w-sm">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن منتج..." className="pr-9" aria-label="ابحث عن منتج" />
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-4">
           <Skeleton className="h-12 w-full" />
@@ -95,10 +124,13 @@ export default function InventoryPage() {
               </tr>
             </thead>
             <tbody>
-              {inventory.map(item => (
+              {filtered.length === 0 && (
+                <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">مفيش منتج بالاسم ده</td></tr>
+              )}
+              {filtered.map(item => (
                 <tr key={item.id} className="border-b border-border/50">
                   <td className="py-3 px-4 font-medium text-foreground">{item.name}</td>
-                  <td className="py-3 px-4">{item.quantity}</td>
+                  <td className="py-2 px-4"><QuantityCell item={item} onSave={saveQuantity} /></td>
                   <td className="py-3 px-4">{formatCurrency(item.purchasePrice)}</td>
                   <td className="py-3 px-4">{formatCurrency(item.salePrice)}</td>
                   <td className="py-3 px-4">
@@ -114,5 +146,26 @@ export default function InventoryPage() {
         </div>
       )}
     </div>
+  );
+}
+// Quantity box inside the table row: type the new number, then Enter or click away.
+function QuantityCell({ item, onSave }: { item: InventoryItem; onSave: (item: InventoryItem, value: string) => Promise<boolean> }) {
+  const [value, setValue] = useState(String(item.quantity));
+  useEffect(() => { setValue(String(item.quantity)); }, [item.quantity]);
+  const commit = async () => {
+    const ok = await onSave(item, value);
+    if (!ok) setValue(String(item.quantity));
+  };
+  return (
+    <Input
+      type="number"
+      min="0"
+      value={value}
+      onChange={e => setValue(e.target.value)}
+      onBlur={commit}
+      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setValue(String(item.quantity)); } }}
+      className="w-28 h-9 tabular-nums"
+      aria-label={`كمية ${item.name}`}
+    />
   );
 }

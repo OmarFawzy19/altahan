@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Wallet } from 'lucide-react';
+import { Home, Wallet, Settings } from 'lucide-react';
 import { WalletAPI } from '@/lib/api';
 import logoImage from '@/assets/tahan-logo.png';
 import { useUpdateState } from '@/lib/updates';
@@ -71,6 +71,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           <div className="mr-auto flex items-center gap-3">
+            <Link
+              to="/settings"
+              aria-label="الإعدادات"
+              title="الإعدادات"
+              className="order-last grid place-items-center size-10 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Settings className="size-5" />
+            </Link>
             {update?.status === 'ready' && (
               <button
                 type="button"
