@@ -148,24 +148,36 @@ export default function InventoryPage() {
     </div>
   );
 }
-// Quantity box inside the table row: type the new number, then Enter or click away.
+// Quantity in the table row: shows the current stock, plus a box to add more on top of it.
 function QuantityCell({ item, onSave }: { item: InventoryItem; onSave: (item: InventoryItem, value: string) => Promise<boolean> }) {
-  const [value, setValue] = useState(String(item.quantity));
-  useEffect(() => { setValue(String(item.quantity)); }, [item.quantity]);
+  const [add, setAdd] = useState('');
+  const [saving, setSaving] = useState(false);
+  const amount = Number(add);
+  const valid = add.trim() !== '' && Number.isFinite(amount) && amount > 0;
   const commit = async () => {
-    const ok = await onSave(item, value);
-    if (!ok) setValue(String(item.quantity));
+    if (!valid || saving) return;
+    setSaving(true);
+    const ok = await onSave(item, String(item.quantity + amount));
+    setSaving(false);
+    if (ok) setAdd('');
   };
   return (
-    <Input
-      type="number"
-      min="0"
-      value={value}
-      onChange={e => setValue(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setValue(String(item.quantity)); } }}
-      className="w-28 h-9 tabular-nums"
-      aria-label={`كمية ${item.name}`}
-    />
+    <div className="flex items-center gap-2">
+      <span className="w-14 font-semibold tabular-nums">{item.quantity}</span>
+      <Input
+        type="number"
+        min="1"
+        value={add}
+        onChange={e => setAdd(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setAdd(''); }}
+        placeholder="كمية جديدة"
+        className="w-28 h-9 tabular-nums"
+        aria-label={`كمية تضاف إلى ${item.name}`}
+      />
+      <Button size="sm" variant="outline" onClick={commit} disabled={!valid || saving}>
+        <Plus className="w-4 h-4 ml-1" />إضافة
+      </Button>
+      {valid && <span className="text-xs text-muted-foreground tabular-nums">= {item.quantity + amount}</span>}
+    </div>
   );
 }
