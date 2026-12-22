@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, clipboard, shell } = require('electron')
 const path = require('path')
 
 const fs = require('fs')
@@ -106,9 +106,29 @@ app.on('window-all-closed', () => {
 })
 
 // Render the same HTML used for PDF and save it as one tall PNG image.
+// Renders an HTML page offscreen (900px wide, full height) and returns it as an image.
+async function renderHtmlToImage(htmlContent) {
+  const tempPath = path.join(app.getPath('temp'), `image_${Date.now()}.html`)
+  fs.writeFileSync(tempPath, htmlContent, 'utf-8')
+  const win = new BrowserWindow({
+    show: false, width: 900, height: 1200,
+    webPreferences: { nodeIntegration: false, contextIsolation: true, offscreen: true }
+  })
+  try {
+    await win.loadFile(tempPath)
+    await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true')
+    await new Promise(r => setTimeout(r, 300))
+    const height = await win.webContents.executeJavaScript('Math.ceil(document.documentElement.scrollHeight)')
+    win.setContentSize(900, Math.min(Math.max(height, 400), 16000))
+    await new Promise(r => setTimeout(r, 300))
+    return await win.webContents.capturePage()
+  } finally {
+    win.destroy()
+    try { fs.unlinkSync(tempPath) } catch (_) {}
+  }
+}
+
 ipcMain.handle('save-as-image', async (event, htmlContent, baseName) => {
-  let tempPath = null
-  let win = null
   try {
     const { canceled, filePath } = await dialog.showSaveDialog({
       title: 'حفظ كصورة',
@@ -116,29 +136,29 @@ ipcMain.handle('save-as-image', async (event, htmlContent, baseName) => {
       filters: [{ name: 'PNG', extensions: ['png'] }]
     })
     if (canceled || !filePath) return { success: false, message: 'Canceled' }
-
-    tempPath = path.join(app.getPath('temp'), `image_${Date.now()}.html`)
-    fs.writeFileSync(tempPath, htmlContent, 'utf-8')
-    win = new BrowserWindow({
-      show: false, width: 900, height: 1200,
-      webPreferences: { nodeIntegration: false, contextIsolation: true, offscreen: true }
-    })
-    await win.loadFile(tempPath)
-    // Wait for fonts/images, then size the window to the full page height.
-    await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true')
-    await new Promise(r => setTimeout(r, 300))
-    const height = await win.webContents.executeJavaScript('Math.ceil(document.documentElement.scrollHeight)')
-    win.setContentSize(900, Math.min(Math.max(height, 400), 16000))
-    await new Promise(r => setTimeout(r, 300))
-    const image = await win.webContents.capturePage()
+    const image = await renderHtmlToImage(htmlContent)
     fs.writeFileSync(filePath, image.toPNG())
     return { success: true, filePath }
   } catch (error) {
     console.error('Image export error:', error)
     return { success: false, error: 'حدث خطأ أثناء حفظ الصورة' }
-  } finally {
-    if (win) win.destroy()
-    if (tempPath) try { fs.unlinkSync(tempPath) } catch (_) {}
+  }
+})
+
+// Copies the invoice image to the clipboard and opens WhatsApp; the user picks the chat and presses Ctrl+V.
+ipcMain.handle('share-whatsapp', async (event, htmlContent) => {
+  try {
+    const image = await renderHtmlToImage(htmlContent)
+    clipboard.writeImage(image)
+    try {
+      await shell.openExternal('whatsapp://')
+    } catch (_) {
+      await shell.openExternal('https://web.whatsapp.com/')
+    }
+    return { success: true }
+  } catch (error) {
+    console.error('WhatsApp share error:', error)
+    return { success: false, error: 'حدث خطأ أثناء تجهيز الصورة للواتساب' }
   }
 })
 

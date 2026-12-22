@@ -255,6 +255,9 @@ function setupDatabase() {
     // Column already exists — ignore
   }
 
+  // Payment term shown on the invoice: 'cash' (نقدي) or 'credit' (آجل). Label only, no effect on balances.
+  try { db.exec(`ALTER TABLE invoices ADD COLUMN payment_term TEXT DEFAULT NULL`); } catch (e) {}
+
   // ── Auto-Migrate Historical Snapshots ──
   try {
     const checkNeedsMigration = db.prepare('SELECT COUNT(*) as cnt FROM invoices WHERE (total_debt_snapshot = 0 OR total_debt_snapshot IS NULL) AND status != "مرتجع"').get();

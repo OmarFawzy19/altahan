@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { CustomersAPI, InventoryAPI, InvoicesAPI, Customer, InventoryItem, Invoice, InvoiceItem } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PaymentTermToggle, PaymentTerm } from '@/components/PaymentTermToggle';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -12,6 +13,7 @@ import InvoicePreview from '@/components/InvoicePreview';
 import ProductCombobox from '@/components/ProductCombobox';
 
 export default function SalesInvoicePage() {
+  const [paymentTerm, setPaymentTerm] = useState<PaymentTerm>('cash');
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [customerId, setCustomerId] = useState('');
@@ -98,11 +100,12 @@ export default function SalesInvoicePage() {
         items, total, subtotal, discount: discountAmount,
         paid: paidAmount, remaining: total - paidAmount, status,
         paidFromCredit: creditUsed,
+        paymentTerm,
       } as any);
 
       toast.success('تم إنشاء فاتورة البيع بنجاح');
       setPreviewInvoice(invoice);
-      setCustomerId(''); setItems([]); setPaid(''); setDiscount(''); setCreditUsed(0);
+      setCustomerId(''); setItems([]); setPaid(''); setDiscount(''); setCreditUsed(0); setPaymentTerm('cash');
       InventoryAPI.list().then(setInventory);
       CustomersAPI.list().then(setCustomers);
     } catch (err: any) {
@@ -169,6 +172,10 @@ export default function SalesInvoicePage() {
 
               <div className="border-t border-border pt-4 space-y-3">
                 <div className="flex justify-between text-base"><span>المجموع الفرعي</span><span>{formatCurrency(subtotal)}</span></div>
+                <div className="flex items-center justify-between">
+                  <Label>نوع الفاتورة</Label>
+                  <PaymentTermToggle value={paymentTerm} onChange={setPaymentTerm} />
+                </div>
                 <div>
                   <Label>نسبة الخصم (%)</Label>
                   <Input value={discount} onChange={e => { const v = Number(e.target.value); if (e.target.value === '' || (v >= 0 && v <= 100)) setDiscount(e.target.value); }} type="number" min="0" max="100" placeholder="0" />

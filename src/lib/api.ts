@@ -233,6 +233,7 @@ export interface Invoice {
   paid: number; paidFromCredit: number; remaining: number; status: string;
   paymentSource?: "wallet" | "external";
   originalInvoiceId?: string | null;
+  paymentTerm?: "cash" | "credit" | null;
 }
 export interface Payment {
   id: string; date: string; entityType: "customer" | "supplier";

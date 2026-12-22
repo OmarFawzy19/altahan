@@ -29,6 +29,7 @@ function withItems(invoice) {
     remaining:          invoice.remaining,
     status:             invoice.status,
     originalInvoiceId:  invoice.original_invoice_id || null,
+    paymentTerm:        invoice.payment_term || null,
     items,
   };
 }
@@ -108,7 +109,7 @@ exports.add = (req, res) => {
     const {
       number, type, date, entityId, entityName,
       items = [], total, subtotal, discount, paid, remaining, status,
-      paymentSource, paidFromCredit, originalInvoiceId,
+      paymentSource, paidFromCredit, originalInvoiceId, paymentTerm,
     } = req.body;
 
     const isReturn = status === 'مرتجع';
@@ -145,8 +146,8 @@ exports.add = (req, res) => {
     const paidCash = (Number(paid) || 0) - creditUsed;
 
     const insertInvoice = db.prepare(`
-      INSERT INTO invoices (id, number, type, date, entity_id, entity_name, total, subtotal, discount, paid, remaining, status, original_invoice_id, paid_from_credit)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO invoices (id, number, type, date, entity_id, entity_name, total, subtotal, discount, paid, remaining, status, original_invoice_id, paid_from_credit, payment_term)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const insertItem = db.prepare(`
       INSERT INTO invoice_items (id, invoice_id, product_id, product_name, quantity, unit_price, total)
@@ -154,7 +155,8 @@ exports.add = (req, res) => {
     `);
 
     const addInvoiceTx = db.transaction(() => {
-      insertInvoice.run(id, number, type, date, entityId, entityName, total, subtotal || total, discount || 0, paid, remaining, status, originalInvoiceId || null, creditUsed);
+      insertInvoice.run(id, number, type, date, entityId, entityName, total, subtotal || total, discount || 0, paid, remaining, status, originalInvoiceId || null, creditUsed,
+        paymentTerm === 'credit' || paymentTerm === 'cash' ? paymentTerm : null);
       for (const item of items) {
         const unitPrice = item.unitPrice ?? item.unit_price;
         insertItem.run(
