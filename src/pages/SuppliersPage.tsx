@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/formatters';
-import { Plus, Trash2, Edit, Package } from 'lucide-react';
+import { Plus, Trash2, Edit, Package, Check, X } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function SuppliersPage() {
@@ -94,10 +94,12 @@ export default function SuppliersPage() {
                 {products.length > 0 && (
                   <div className="mt-3 space-y-2">
                     {products.map(p => (
-                      <div key={p.id} className="flex items-center justify-between bg-muted rounded-md px-3 py-2">
-                        <span className="text-sm">{p.name} - {formatCurrency(p.purchasePrice)}</span>
-                        <button onClick={() => setProducts(prev => prev.filter(x => x.id !== p.id))}><Trash2 className="w-4 h-4 text-destructive" /></button>
-                      </div>
+                      <ProductRow
+                        key={p.id}
+                        product={p}
+                        onSave={(name, purchasePrice) => setProducts(prev => prev.map(x => x.id === p.id ? { ...x, name, purchasePrice } : x))}
+                        onDelete={() => setProducts(prev => prev.filter(x => x.id !== p.id))}
+                      />
                     ))}
                   </div>
                 )}
@@ -148,6 +150,38 @@ export default function SuppliersPage() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+// One supplier product in the form: shows name and price, with a pencil to fix them in place.
+function ProductRow({ product, onSave, onDelete }: { product: SupplierProduct; onSave: (name: string, price: number) => void; onDelete: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(product.name);
+  const [price, setPrice] = useState(String(product.purchasePrice));
+  const start = () => { setName(product.name); setPrice(String(product.purchasePrice)); setEditing(true); };
+  const save = () => {
+    const n = Number(price);
+    if (!name.trim() || price.trim() === '' || !Number.isFinite(n) || n < 0) return;
+    onSave(name.trim(), n);
+    setEditing(false);
+  };
+  if (editing) {
+    return (
+      <div className="flex items-center gap-2 bg-muted rounded-md px-2 py-1.5">
+        <Input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }} className="flex-1 h-8" aria-label="اسم المنتج" autoFocus />
+        <Input value={price} onChange={e => setPrice(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }} type="number" min="0" className="w-24 h-8 tabular-nums" aria-label="السعر" />
+        <Button type="button" size="icon" variant="ghost" className="size-8" onClick={save} aria-label="حفظ"><Check className="w-4 h-4 text-success" /></Button>
+        <Button type="button" size="icon" variant="ghost" className="size-8" onClick={() => setEditing(false)} aria-label="إلغاء"><X className="w-4 h-4" /></Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between bg-muted rounded-md px-3 py-2">
+      <span className="text-sm">{product.name} - {formatCurrency(product.purchasePrice)}</span>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={start} aria-label={`تعديل ${product.name}`}><Edit className="w-4 h-4 text-muted-foreground" /></button>
+        <button type="button" onClick={onDelete} aria-label={`حذف ${product.name}`}><Trash2 className="w-4 h-4 text-destructive" /></button>
+      </div>
     </div>
   );
 }
