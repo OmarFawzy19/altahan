@@ -1,3 +1,4 @@
+import { printWhenReady } from '@/lib/print';
 // ⚠️ FEATURE 4: عرض سعر — Fully Isolated
 // Does NOT affect: inventory, wallet, profit, or any existing logic.
 
@@ -213,8 +214,7 @@ ${companyHeaderHtml}
       </html>
     `);
     printWindow.document.close();
-    printWindow.focus();
-    printWindow.setTimeout(() => { printWindow.print(); }, 250);
+    printWhenReady(printWindow);
   };
 
   // ── Download PDF via Electron (fallback to print) ──

@@ -1,3 +1,4 @@
+import { printWhenReady } from '@/lib/print';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Invoice, InvoicesAPI } from '@/lib/api';
@@ -78,8 +79,7 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
       </html>
     `);
     printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+    printWhenReady(printWindow);
   };
 
   // Same standalone HTML for PDF and image export.
