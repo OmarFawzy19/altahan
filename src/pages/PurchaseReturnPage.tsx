@@ -9,6 +9,8 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { Undo2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import InvoicePreview from '@/components/InvoicePreview';
+import DirectPurchaseReturn from '@/components/DirectPurchaseReturn';
+import { cn } from '@/lib/utils';
 
 export default function PurchaseReturnPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -20,6 +22,8 @@ export default function PurchaseReturnPage() {
   const [paidCash, setPaidCash] = useState('');
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
+  // 'direct': return straight to a supplier from his products; 'invoice': from an original purchase invoice.
+  const [mode, setMode] = useState<'direct' | 'invoice'>('direct');
 
   useEffect(() => {
     SuppliersAPI.list().then(setSuppliers);
@@ -129,6 +133,18 @@ export default function PurchaseReturnPage() {
 
       <Card>
         <CardContent className="p-6 space-y-6">
+          <div role="radiogroup" aria-label="نوع المرتجع" className="inline-flex rounded-lg border border-border p-1 bg-muted">
+            {([['direct', 'مرتجع مباشر'], ['invoice', 'من فاتورة شراء']] as const).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}
+                className={cn('px-5 py-1.5 rounded-md text-sm font-semibold', mode === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'direct' ? (
+            <DirectPurchaseReturn suppliers={suppliers} onCreated={inv => { setPreviewInvoice(inv); SuppliersAPI.list().then(setSuppliers); }} />
+          ) : (<>
           <div className="bg-warning/10 border border-warning/25 rounded-lg p-3">
             <p className="text-sm text-warning">
               اختر المورد، ثم الفاتورة الأصلية. ستظهر الأصناف بأسعارها الفعلية بعد الخصم.
@@ -287,6 +303,7 @@ export default function PurchaseReturnPage() {
               )}
             </>
           )}
+          </>)}
         </CardContent>
       </Card>
 
