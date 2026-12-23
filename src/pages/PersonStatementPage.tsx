@@ -1,5 +1,7 @@
-import { sharePage, canShare } from '@/lib/share';
-import { useState, useEffect } from 'react';
+import { buildDocument, docHeader, docFooter, elementHtml, outputDocument, DocAction, docFileName } from '@/lib/document';
+import { DocumentActions } from '@/components/DocumentActions';
+import { useCompanySettings } from '@/lib/company';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { PersonalAccountsAPI, PersonalAccount, PersonalTransactionEntry, DateFilter } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,13 +13,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowRight, Printer, Share2, CalendarDays, RotateCcw, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { ArrowRight, CalendarDays, RotateCcw, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 
 type PeriodPreset = 'last_month' | 'last_3_months' | 'last_6_months';
 
 export default function PersonStatementPage() {
   const { id } = useParams<{ id: string }>();
   const [person, setPerson] = useState<PersonalAccount | null>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+  const company = useCompanySettings();
   const [transactions, setTransactions] = useState<PersonalTransactionEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -53,7 +57,14 @@ export default function PersonStatementPage() {
   const totalDeposits = transactions.filter(t => t.type === 'deposit').reduce((s, t) => s + t.amount, 0);
   const totalWithdrawals = transactions.filter(t => t.type === 'withdrawal').reduce((s, t) => s + t.amount, 0);
 
-  const handlePrint = () => { window.print(); };
+  // Print / PDF / image / share: the statement as on screen, inside the standard A4 document.
+  const runDocument = async (action: DocAction) => {
+    if (!docRef.current || !person) return;
+    const periodLine = (dateFrom || dateTo) ? `الفترة: ${dateFrom || 'البداية'} إلى ${dateTo || 'اليوم'}` : '';
+    const body = docHeader(company, `كشف حساب: ${person.name}`, [periodLine, `تاريخ الإصدار: ${new Date().toLocaleDateString('ar-EG')}`])
+      + elementHtml(docRef.current, true) + docFooter(company);
+    await outputDocument(buildDocument(`كشف حساب: ${person.name}`, body), docFileName('Account-Statement'), action);
+  };
 
   const resetDateFilters = () => {
     setActivePeriod('all');
@@ -82,9 +93,9 @@ export default function PersonStatementPage() {
   }
 
   return (
-    <div className="print-container">
+    <div className="print-container" ref={docRef}>
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-6" data-doc-skip>
         <div className="flex items-center gap-3">
           <Link to="/personal-accounts" className="no-print">
             <Button variant="ghost" size="icon"><ArrowRight className="w-5 h-5" /></Button>
@@ -97,18 +108,7 @@ export default function PersonStatementPage() {
             </p>
           </div>
         </div>
-        <div className="no-print flex gap-2">
-          <Button onClick={handlePrint} className="gap-2">
-          <Printer className="w-4 h-4" />
-          طباعة
-        </Button>
-          {canShare() && (
-            <Button onClick={() => sharePage(`كشف_حساب_${person.name}`)} variant="outline" className="gap-2">
-              <Share2 className="w-4 h-4" />
-              مشاركة PDF
-            </Button>
-          )}
-        </div>
+        <DocumentActions run={runDocument} />
       </div>
 
       {/* Summary Cards */}

@@ -1,13 +1,16 @@
-import { shareHtml, canShare } from '@/lib/share';
-import { printWhenReady } from '@/lib/print';
+import { buildDocument, elementHtml, outputDocument, DocAction, docFileName } from '@/lib/document';
+import { DocumentActions } from '@/components/DocumentActions';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Invoice, InvoicesAPI } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Printer, Download, ImageDown, Share2 } from 'lucide-react';
 import { useRef, useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { useCompanySettings, bannerSrc } from '@/lib/company';
+
+// Sale-Invoice / Purchase-Invoice / Sale-Return / Purchase-Return
+function invoiceFileKind(inv: Invoice) {
+  return `${inv.type === 'purchase' ? 'Purchase' : 'Sale'}-${inv.status === 'مرتجع' ? 'Return' : 'Invoice'}`;
+}
 
 interface InvoicePreviewProps {
   invoice: Invoice | null;
@@ -18,9 +21,6 @@ interface InvoicePreviewProps {
 export default function InvoicePreview({ invoice, open, onClose }: InvoicePreviewProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [totalDebt, setTotalDebt] = useState<number>(0);
-  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-  const [isSavingImage, setIsSavingImage] = useState(false);
-  const [isSharing, setIsSharing] = useState(false);
   const company = useCompanySettings();
 
   // Fetch totalDebt when the invoice is opened
@@ -36,142 +36,12 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
 
   if (!invoice) return null;
 
-  const handlePrint = () => {
+  // Print / PDF / image / share all use the same A4 document built from the preview below.
+  const runDocument = async (action: DocAction) => {
     const content = printRef.current;
     if (!content) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    printWindow.document.write(`
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta charset="utf-8" />
-        <base href="${window.location.href.split('#')[0]}" />
-        <title>فاتورة رقم ${invoice.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-        <style>
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family:'Readex Pro',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
-          .invoice-container { max-width: 780px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #2a211b; }
-          .company-fox { font-size: 42px; font-weight: 800; color: #2a211b; letter-spacing: 6px; text-transform: uppercase; }
-          .company-arabic { font-size: 18px; color: #2a211b; margin-top: 4px; font-weight: 700; }
-          .invoice-type { font-size: 16px; color: #666; margin-top: 8px; }
-          .invoice-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 14px; color: #555; }
-          .invoice-meta strong { color: #2a211b; font-size: 16px; }
-          .entity-section { background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
-          .entity-section strong { color: #2a211b; font-size: 16px; }
-          .contact-info { font-size: 14px; color: #555; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          thead th { background: #2a211b; color: white; padding: 10px 12px; text-align: right; font-weight: 500; }
-          tbody td { padding: 10px 12px; border-bottom: 1px solid #e0e0e0; }
-          tbody tr:nth-child(even) { background: #f8f9fa; }
-          .totals { margin-right: auto; width: 280px; }
-          .totals .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 15px; }
-          .totals .row.total { font-size: 18px; font-weight: 700; color: #2a211b; border-bottom: 2px solid #2a211b; }
-          .status-badge { display: inline-block; padding: 4px 16px; border-radius: 20px; font-weight: 700; font-size: 14px; margin-top: 12px; }
-          .status-paid { background: #d4edda; color: #155724; }
-          .status-partial { background: #fff3cd; color: #856404; }
-          .status-credit { background: #f8d7da; color: #721c24; }
-          .debt-badge { display: inline-block; padding: 6px 20px; border-radius: 20px; font-weight: 700; font-size: 15px; margin-top: 8px; background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
-          @media print { body { padding: 20px; } }
-        </style>
-      </head>
-      <body>${content.innerHTML}</body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWhenReady(printWindow);
-  };
-
-  // Same standalone HTML for PDF and image export.
-  const buildExportHtml = (content: HTMLDivElement) => `
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta charset="utf-8" />
-        <base href="${window.location.href.split('#')[0]}" />
-        <title>فاتورة رقم ${invoice.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-        <style>
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family:'Readex Pro',Tahoma,sans-serif; direction: rtl; padding: 40px; color: #1a1a2e; }
-          .invoice-container { max-width: 780px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 3px solid #2a211b; }
-          .company-fox { font-size: 42px; font-weight: 800; color: #2a211b; letter-spacing: 6px; text-transform: uppercase; }
-          .company-arabic { font-size: 18px; color: #2a211b; margin-top: 4px; font-weight: 700; }
-          .invoice-type { font-size: 16px; color: #666; margin-top: 8px; }
-          .invoice-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 14px; color: #555; }
-          .invoice-meta strong { color: #2a211b; font-size: 16px; }
-          .entity-section { background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
-          .entity-section strong { color: #2a211b; font-size: 16px; }
-          .contact-info { font-size: 14px; color: #555; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          thead th { background: #2a211b; color: white; padding: 10px 12px; text-align: right; font-weight: 500; }
-          tbody td { padding: 10px 12px; border-bottom: 1px solid #e0e0e0; }
-          tbody tr:nth-child(even) { background: #f8f9fa; }
-          .totals { margin-right: auto; width: 280px; }
-          .totals .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 15px; }
-          .totals .row.total { font-size: 18px; font-weight: 700; color: #2a211b; border-bottom: 2px solid #2a211b; }
-          .status-badge { display: inline-block; padding: 4px 16px; border-radius: 20px; font-weight: 700; font-size: 14px; margin-top: 12px; }
-          .status-paid { background: #d4edda; color: #155724; }
-          .status-partial { background: #fff3cd; color: #856404; }
-          .status-credit { background: #f8d7da; color: #721c24; }
-          .debt-badge { display: inline-block; padding: 6px 20px; border-radius: 20px; font-weight: 700; font-size: 15px; margin-top: 8px; background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
-        </style>
-      </head>
-      <body>${content.innerHTML}</body>
-      </html>
-    `;
-
-  const handleSaveImage = async () => {
-    const content = printRef.current;
-    if (!content || !window.electronAPI?.saveAsImage) return;
-    setIsSavingImage(true);
-    try {
-      const result = await window.electronAPI.saveAsImage(buildExportHtml(content), `فاتورة_${invoice.number}`);
-      if (result.success) toast.success('تم حفظ الفاتورة كصورة');
-      else if (result.error) toast.error(result.error);
-    } catch {
-      toast.error('حدث خطأ أثناء حفظ الصورة');
-    } finally {
-      setIsSavingImage(false);
-    }
-  };
-
-  // Opens the Windows Share sheet (WhatsApp...) with the invoice as PDF or image.
-  const handleShare = async (kind: 'pdf' | 'image') => {
-    const content = printRef.current;
-    if (!content) return;
-    setIsSharing(true);
-    await shareHtml(buildExportHtml(content), `فاتورة_${invoice.number}`, kind);
-    setIsSharing(false);
-  };
-
-  const handleDownloadPDF = async () => {
-    const content = printRef.current;
-    if (!content) return;
-
-    if (!window.electronAPI || !window.electronAPI.printToPDF) {
-      // Fallback if not running inside Electron
-      handlePrint();
-      return;
-    }
-
-    setIsGeneratingPDF(true);
-    const htmlString = buildExportHtml(content);
-
-    try {
-      const result = await window.electronAPI.printToPDF(htmlString);
-      if (result.success) {
-        toast.success('تمت تهيئة الملف وحفظه كـ PDF بنجاح.');
-      } else if (result.error) {
-        toast.error(result.error);
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error('حدث خطأ أثناء التواصل مع النظام لإنشاء PDF.');
-    } finally {
-      setIsGeneratingPDF(false);
-    }
+    const title = `فاتورة رقم ${invoice.number}`;
+    await outputDocument(buildDocument(title, elementHtml(content)), docFileName(invoiceFileKind(invoice), invoice.number), action);
   };
 
   const entityLabel = invoice.type === 'purchase' ? 'المورد' : 'العميل';
@@ -187,33 +57,13 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
         {/* Action buttons */}
         <div className="sticky top-0 z-10 flex gap-2 p-4 bg-background border-b border-border">
-          <Button onClick={handlePrint} className="gap-2">
-            <Printer className="w-4 h-4" /> طباعة
-          </Button>
-          <Button onClick={handleDownloadPDF} variant="outline" className="gap-2" disabled={isGeneratingPDF}>
-            <Download className="w-4 h-4" /> {isGeneratingPDF ? 'جاري التوليد...' : 'تحميل PDF'}
-          </Button>
-          {window.electronAPI?.saveAsImage && (
-            <Button onClick={handleSaveImage} variant="outline" className="gap-2" disabled={isSavingImage}>
-              <ImageDown className="w-4 h-4" /> {isSavingImage ? 'جاري الحفظ...' : 'حفظ صورة'}
-            </Button>
-          )}
-          {canShare() && (
-            <>
-              <Button onClick={() => handleShare('image')} variant="outline" className="gap-2" disabled={isSharing}>
-                <Share2 className="w-4 h-4" /> مشاركة صورة
-              </Button>
-              <Button onClick={() => handleShare('pdf')} variant="outline" className="gap-2" disabled={isSharing}>
-                <Share2 className="w-4 h-4" /> مشاركة PDF
-              </Button>
-            </>
-          )}
+          <DocumentActions run={runDocument} />
           <Button onClick={onClose} variant="ghost" className="mr-auto">إغلاق</Button>
         </div>
 
         {/* Invoice content */}
-        <div ref={printRef} className="p-8">
-          <div className="invoice-container">
+        <div className="p-8">
+          <div ref={printRef} className="invoice-container">
             <img src={bannerSrc(company)} alt={company.name} style={{ width: '100%', height: 'auto', display: 'block', marginBottom: 20, borderRadius: 8 }} />
 
             {/* Header */}

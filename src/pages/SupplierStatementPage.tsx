@@ -1,12 +1,14 @@
-import { sharePage, canShare } from '@/lib/share';
-import { useState, useEffect, useMemo } from 'react';
+import { buildDocument, docHeader, docFooter, elementHtml, outputDocument, DocAction, docFileName } from '@/lib/document';
+import { DocumentActions } from '@/components/DocumentActions';
+import { useCompanySettings } from '@/lib/company';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { SuppliersAPI, InvoicesAPI, PaymentsAPI, Supplier, Invoice, Payment } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { ArrowRight, Printer, Share2, Trash2 } from 'lucide-react';
+import { ArrowRight, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface StatementEntry {
@@ -24,6 +26,8 @@ interface StatementEntry {
 export default function SupplierStatementPage() {
   const { id } = useParams<{ id: string }>();
   const [supplier, setSupplier] = useState<Supplier | null>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+  const company = useCompanySettings();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -138,8 +142,13 @@ export default function SupplierStatementPage() {
     return { totalInvoices, totalReturns, totalPaid, remaining: totalInvoices - totalReturns - totalPaid + totalReturnRefunds + (supplier?.opening_balance ?? 0) };
   }, [allEntries, supplier]);
 
-  const handlePrint = () => {
-    window.print();
+  // Print / PDF / image / share: the statement as on screen, inside the standard A4 document.
+  const runDocument = async (action: DocAction) => {
+    if (!docRef.current || !supplier) return;
+    const periodLine = (dateFrom || dateTo) ? `الفترة: ${dateFrom || 'البداية'} إلى ${dateTo || 'اليوم'}` : '';
+    const body = docHeader(company, `كشف حساب مورد: ${supplier.name}`, [[supplier.phone, supplier.address].filter(Boolean).join(" • "), periodLine, `تاريخ الإصدار: ${new Date().toLocaleDateString('ar-EG')}`])
+      + elementHtml(docRef.current, true) + docFooter(company);
+    await outputDocument(buildDocument(`كشف حساب مورد: ${supplier.name}`, body), docFileName('Supplier-Statement'), action);
   };
 
   const handleDeletePayment = async (paymentId: string, amount: number) => {
@@ -169,9 +178,9 @@ export default function SupplierStatementPage() {
   }
 
   return (
-    <div className="print-container">
+    <div className="print-container" ref={docRef}>
       {/* Header section */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-6" data-doc-skip>
         <div className="flex items-center gap-3">
           <Link to="/suppliers" className="no-print">
             <Button variant="ghost" size="icon"><ArrowRight className="w-5 h-5" /></Button>
@@ -181,18 +190,7 @@ export default function SupplierStatementPage() {
             <p className="text-sm text-muted-foreground">{supplier.phone} • {supplier.address}</p>
           </div>
         </div>
-        <div className="no-print flex gap-2">
-          <Button onClick={handlePrint} className="gap-2">
-          <Printer className="w-4 h-4" />
-          طباعة كشف الحساب
-        </Button>
-          {canShare() && (
-            <Button onClick={() => sharePage(`كشف_حساب_${supplier.name}`)} variant="outline" className="gap-2">
-              <Share2 className="w-4 h-4" />
-              مشاركة PDF
-            </Button>
-          )}
-        </div>
+        <DocumentActions run={runDocument} />
       </div>
 
       {/* Summary Cards */}

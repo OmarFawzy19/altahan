@@ -1,4 +1,3 @@
-import { printWhenReady } from '@/lib/print';
 // ⚠️ FEATURE 4: عرض سعر — Fully Isolated
 // Does NOT affect: inventory, wallet, profit, or any existing logic.
 
@@ -11,8 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, Printer, Download, ImageDown, Share2 } from 'lucide-react';
-import { shareHtml, canShare } from '@/lib/share';
+import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, } from 'lucide-react';
+import { buildDocument, outputDocument, DocAction, absUrl, docFileName } from '@/lib/document';
+import { DocumentActions } from '@/components/DocumentActions';
 import { toast } from 'sonner';
 import { useCompanySettings, bannerSrc, esc } from '@/lib/company';
 
@@ -129,39 +129,23 @@ export default function QuotationPage() {
     toast.success('تم حذف عرض السعر');
   };
 
-  // ── Print a single quotation ──
-  const handlePrintQuotation = (q: Quotation) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
+  // ── One quotation as a standard A4 document (print / PDF / image / share) ──
+  const quotationBody = (q: Quotation) => {
     const itemsHtml = q.items.map((item, idx) => `
-      <tr style="background:${idx % 2 === 1 ? '#f2f2f2' : 'white'};page-break-inside:avoid">
-        <td style="padding:8px;border:1px solid #000;font-weight:600;word-break:break-word">${item.product_name}</td>
+      <tr style="background:${idx % 2 === 1 ? '#f2f2f2' : 'white'}">
+        <td style="padding:8px;border:1px solid #000;font-weight:600;word-break:break-word">${esc(item.product_name)}</td>
         <td style="padding:8px;border:1px solid #000;text-align:center;font-weight:600">${item.quantity}</td>
         <td style="padding:8px;border:1px solid #000;text-align:center;font-weight:600">${formatCurrency(item.unit_price)}</td>
         <td style="padding:8px;border:1px solid #000;text-align:right;font-weight:600">${formatCurrency(item.total)}</td>
       </tr>
     `).join('');
-
-    printWindow.document.write(`
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta charset="utf-8" />
-        <base href="${window.location.href.split('#')[0]}" />
-        <title>عرض سعر رقم ${q.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-        <style>
-          * { margin:0; padding:0; box-sizing:border-box; }
-          body { font-family:'Readex Pro',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
-          .invoice-container { max-width:780px; margin:0 auto; }
-          table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:17px; border:1px solid #000; }
-          thead th { background:#ffffffff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }
-          @media print { body { padding:20px; } }
-        </style>
-      </head>
-      <body>
-        <div class="invoice-container">
-          <img src="${bannerSrc(company)}" alt="" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
+    return `
+      <style>
+        .q-table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:16px; border:1px solid #000; }
+        .q-table thead th { background:#fff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }
+      </style>
+      <div class="invoice-container">
+          <img src="${absUrl(bannerSrc(company))}" alt="" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
             <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
 ${companyHeaderHtml}
@@ -176,11 +160,11 @@ ${companyHeaderHtml}
 
           <div style="background:#f8f9fa;padding:16px;border-radius:8px;margin-bottom:24px">
             <strong style="color:#2a211b;font-size:16px">العميل: </strong>
-            <span style="font-size:16px;font-weight:700">${q.customer_name || '___________'}</span>
-            ${q.note ? `<div style="margin-top:8px;font-size:14px;color:#666">ملاحظة: ${q.note}</div>` : ''}
+            <span style="font-size:16px;font-weight:700">${esc(q.customer_name || '___________')}</span>
+            ${q.note ? `<div style="margin-top:8px;font-size:14px;color:#666">ملاحظة: ${esc(q.note)}</div>` : ''}
           </div>
 
-          <table>
+          <table class="q-table">
             <thead>
               <tr>
                 <th style="padding:8px;text-align:center;border:1px solid #000">المنتج</th>
@@ -210,122 +194,11 @@ ${companyHeaderHtml}
             `}
           </div>
           ${companyFooterHtml}
-        </div>
-      </body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWhenReady(printWindow);
+        </div>`;
   };
 
-  // ── Download PDF via Electron (fallback to print) ──
-  const [generatingPDF, setGeneratingPDF] = useState<string | null>(null);
-
-  // mode: save as PDF/image, or open the Windows Share sheet with it.
-  const handleDownloadPDF = async (q: Quotation, mode: 'pdf' | 'image' | 'share-pdf' | 'share-image' = 'pdf') => {
-    const asImage = mode === 'image';
-    if (!window.electronAPI?.printToPDF) {
-      handlePrintQuotation(q);
-      return;
-    }
-    setGeneratingPDF(q.id);
-
-    const itemsHtml = q.items.map((item, idx) => `
-      <tr style="background:${idx % 2 === 1 ? '#f2f2f2' : 'white'};page-break-inside:avoid">
-        <td style="padding:8px;border:1px solid #000;font-weight:600;word-break:break-word">${item.product_name}</td>
-        <td style="padding:8px;border:1px solid #000;text-align:center;font-weight:600">${item.quantity}</td>
-        <td style="padding:8px;border:1px solid #000;text-align:center;font-weight:600">${formatCurrency(item.unit_price)}</td>
-        <td style="padding:8px;border:1px solid #000;text-align:right;font-weight:600">${formatCurrency(item.total)}</td>
-      </tr>
-    `).join('');
-
-    const html = `
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta charset="utf-8" />
-        <base href="${window.location.href.split('#')[0]}" />
-        <title>عرض سعر رقم ${q.number}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-        <style>
-          * { margin:0; padding:0; box-sizing:border-box; }
-          body { font-family:'Readex Pro',Tahoma,sans-serif; direction:rtl; padding:40px; color:#1a1a2e; }
-          .invoice-container { max-width:780px; margin:0 auto; }
-          table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:17px; border:1px solid #000; }
-          thead th { background:#ffffffff; color:#000; padding:8px; text-align:center; font-weight:700; border:1px solid #000; }
-        </style>
-      </head>
-      <body>
-        <div class="invoice-container">
-          <img src="${bannerSrc(company)}" alt="" style="width:100%;height:auto;display:block;margin-bottom:20px;border-radius:8px" />
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid #2a211b">
-            <div style="text-align:right;display:flex;flex-direction:column;gap:4px;width:200px">
-${companyHeaderHtml}
-              <div style="font-size:13px;color:#444">عرض سعر رقم: ${q.number}</div>
-              <div style="font-size:13px;color:#444">التاريخ: ${formatDate(q.date)}</div>
-            </div>
-            <div style="text-align:center;flex:1">
-              <div style="font-size:22px;font-weight:700;color:#2a211b;margin-top:8px">عرض سعر</div>
-            </div>
-            <div style="width:200px"></div>
-          </div>
-
-          <div style="background:#f8f9fa;padding:16px;border-radius:8px;margin-bottom:24px">
-            <strong style="color:#2a211b;font-size:16px">العميل: </strong>
-            <span style="font-size:16px;font-weight:700">${q.customer_name || '___________'}</span>
-            ${q.note ? `<div style="margin-top:8px;font-size:14px;color:#666">ملاحظة: ${q.note}</div>` : ''}
-          </div>
-
-          <table>
-            <thead>
-              <tr>
-                <th style="padding:8px;text-align:center;border:1px solid #000">المنتج</th>
-                <th style="padding:8px;text-align:center;border:1px solid #000">الكمية</th>
-                <th style="padding:8px;text-align:center;border:1px solid #000">السعر</th>
-                <th style="padding:8px;text-align:right;border:1px solid #000">الإجمالي</th>
-              </tr>
-            </thead>
-            <tbody>${itemsHtml}</tbody>
-          </table>
-
-          <div style="margin-right:auto;width:280px">
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px">
-              <span>الإجمالي</span><span>${formatCurrency(q.subtotal || q.total)}</span>
-            </div>
-            ${(q.discount || 0) > 0 ? `
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px">
-              <span>الخصم</span><span>${formatCurrency(q.discount!)}</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid #2a211b;font-size:18px;font-weight:700;color:#2a211b">
-              <span>السعر بعد الخصم</span><span>${formatCurrency(q.total)}</span>
-            </div>
-            ` : `
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:2px solid #2a211b;font-size:18px;font-weight:700;color:#2a211b">
-              <span>الإجمالي الكلي</span><span>${formatCurrency(q.total)}</span>
-            </div>
-            `}
-          </div>
-          ${companyFooterHtml}
-        </div>
-      </body></html>`;
-
-    if (mode === 'share-pdf' || mode === 'share-image') {
-      await shareHtml(html, `عرض_سعر_${q.number}`, mode === 'share-pdf' ? 'pdf' : 'image');
-      setGeneratingPDF(null);
-      return;
-    }
-
-    try {
-      const result = asImage && window.electronAPI.saveAsImage
-        ? await window.electronAPI.saveAsImage(html, `عرض_سعر_${q.number}`)
-        : await window.electronAPI.printToPDF(html);
-      if (result.success) toast.success(asImage ? 'تم حفظ الصورة بنجاح' : 'تم حفظ PDF بنجاح');
-      else if (result.error) toast.error(result.error);
-    } catch {
-      toast.error('حدث خطأ أثناء إنشاء PDF');
-    } finally {
-      setGeneratingPDF(null);
-    }
-  };
+  const runQuotation = (q: Quotation, action: DocAction) =>
+    outputDocument(buildDocument(`عرض سعر رقم ${q.number}`, quotationBody(q)), docFileName('Quotation', q.number), action);
 
   return (
     <div>
@@ -505,46 +378,7 @@ ${companyHeaderHtml}
                   </div>
                   <div className="flex items-center gap-3">
                     <p className="font-bold text-primary text-lg">{formatCurrency(q.total)}</p>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="طباعة"
-                      onClick={() => handlePrintQuotation(q)}
-                    >
-                      <Printer className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="تحميل PDF"
-                      disabled={generatingPDF === q.id}
-                      onClick={() => handleDownloadPDF(q)}
-                      aria-label="تحميل PDF"
-                    >
-                      <Download className="w-4 h-4" />
-                    </Button>
-                    {window.electronAPI?.saveAsImage && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="حفظ صورة"
-                        aria-label="حفظ صورة"
-                        disabled={generatingPDF === q.id}
-                        onClick={() => handleDownloadPDF(q, 'image')}
-                      >
-                        <ImageDown className="w-4 h-4" />
-                      </Button>
-                    )}
-                    {canShare() && (
-                      <>
-                        <Button variant="ghost" size="icon" title="مشاركة صورة" aria-label="مشاركة صورة" disabled={generatingPDF === q.id} onClick={() => handleDownloadPDF(q, 'share-image')}>
-                          <Share2 className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" title="مشاركة PDF" aria-label="مشاركة PDF" disabled={generatingPDF === q.id} onClick={() => handleDownloadPDF(q, 'share-pdf')}>
-                          <FileText className="w-4 h-4" />
-                        </Button>
-                      </>
-                    )}
+                    <DocumentActions compact run={(a) => runQuotation(q, a)} />
                     <Button
                       variant="ghost"
                       size="icon"

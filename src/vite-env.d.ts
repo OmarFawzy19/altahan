@@ -9,12 +9,9 @@ interface UpdateState {
 interface Window {
   electronAPI?: {
     platform: string;
-    printToPDF: (htmlContent: string) => Promise<{ success: boolean; filePath?: string; error?: string; message?: string }>;
+    documentOutput?: (html: string, name: string, action: 'print' | 'pdf' | 'image' | 'share-pdf' | 'share-image') => Promise<{ success: boolean; filePath?: string; error?: string; message?: string }>;
     restoreDatabase: () => Promise<{ success: boolean; error?: string; message?: string }>;
     chooseBackupFolder?: () => Promise<string | null>;
-    shareFile?: (htmlContent: string, baseName: string, kind: 'pdf' | 'image') => Promise<{ success: boolean; error?: string }>;
-    sharePagePdf?: (baseName: string) => Promise<{ success: boolean; error?: string }>;
-    saveAsImage?: (htmlContent: string, baseName?: string) => Promise<{ success: boolean; filePath?: string; error?: string; message?: string }>;
     getVersion?: () => Promise<string>;
     getUpdateState?: () => Promise<UpdateState>;
     checkForUpdates?: () => Promise<UpdateState>;

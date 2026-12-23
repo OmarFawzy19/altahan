@@ -105,123 +105,139 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-// Render the same HTML used for PDF and save it as one tall PNG image.
-// Renders an HTML page offscreen (900px wide, full height) and returns it as an image.
-async function renderHtmlToImage(htmlContent) {
-  const tempPath = path.join(app.getPath('temp'), `image_${Date.now()}.html`)
-  fs.writeFileSync(tempPath, htmlContent, 'utf-8')
+// ── Documents: print / PDF / image / share ──────────────────────────────────
+// Every document (invoice, quotation, statement...) is ONE standalone A4 HTML page
+// built by src/lib/document.ts. All outputs render that same page, so the printed
+// paper, the PDF, the image and the shared file always look the same.
+
+const A4_WIDTH_PX = 794 // 210mm at 96 dpi
+
+// Readex Pro (Arabic + Latin, 3 weights) as base64 @font-face rules, built once.
+// Replaces the /*DOC_FONTS*/ marker that src/lib/document.ts puts in every document.
+let docFontCss = null
+function embedDocFonts(html) {
+  if (docFontCss === null) {
+    docFontCss = ''
+    try {
+      const dir = path.join(path.dirname(require.resolve('@fontsource/readex-pro/package.json')), 'files')
+      const ranges = {
+        arabic: 'U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFF',
+        latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215',
+      }
+      for (const w of [400, 600, 700]) {
+        for (const [subset, range] of Object.entries(ranges)) {
+          const b64 = fs.readFileSync(path.join(dir, `readex-pro-${subset}-${w}-normal.woff2`)).toString('base64')
+          docFontCss += `@font-face{font-family:'DocFont';font-weight:${w};src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${range};}\n`
+        }
+      }
+    } catch (e) {
+      console.error('Document fonts not found:', e.message)
+    }
+  }
+  return html.replace('/*DOC_FONTS*/', docFontCss)
+}
+
+// Loads the document in a hidden window and waits until fonts and images are ready.
+async function openDocWindow(html, { offscreen = false, zoom = 1 } = {}) {
+  const tempPath = path.join(app.getPath('temp'), `doc_${Date.now()}_${Math.random().toString(36).slice(2)}.html`)
+  fs.writeFileSync(tempPath, embedDocFonts(html), 'utf-8')
   const win = new BrowserWindow({
-    show: false, width: 900, height: 1200,
-    webPreferences: { nodeIntegration: false, contextIsolation: true, offscreen: true }
+    show: false, width: Math.round(A4_WIDTH_PX * zoom), height: 1123,
+    webPreferences: { nodeIntegration: false, contextIsolation: true, offscreen }
   })
   try {
     await win.loadFile(tempPath)
-    await win.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true')
-    await new Promise(r => setTimeout(r, 300))
-    const height = await win.webContents.executeJavaScript('Math.ceil(document.documentElement.scrollHeight)')
-    win.setContentSize(900, Math.min(Math.max(height, 400), 16000))
-    await new Promise(r => setTimeout(r, 300))
-    return await win.webContents.capturePage()
+    if (zoom !== 1) win.webContents.setZoomFactor(zoom)
+    await win.webContents.executeJavaScript(`Promise.all([
+      document.fonts ? document.fonts.ready : true,
+      ...Array.from(document.images).map(i => i.complete ? true : new Promise(r => { i.onload = r; i.onerror = r }))
+    ]).then(() => true)`)
+    await new Promise(r => setTimeout(r, 150))
+  } catch (e) {
+    win.destroy(); throw e
   } finally {
-    win.destroy()
     try { fs.unlinkSync(tempPath) } catch (_) {}
   }
+  return win
 }
 
-ipcMain.handle('save-as-image', async (event, htmlContent, baseName) => {
+async function docToPdf(html) {
+  const win = await openDocWindow(html)
   try {
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      title: 'حفظ كصورة',
-      defaultPath: `${baseName || 'invoice'}_${Date.now()}.png`,
-      filters: [{ name: 'PNG', extensions: ['png'] }]
-    })
-    if (canceled || !filePath) return { success: false, message: 'Canceled' }
-    const image = await renderHtmlToImage(htmlContent)
-    fs.writeFileSync(filePath, image.toPNG())
-    return { success: true, filePath }
-  } catch (error) {
-    console.error('Image export error:', error)
-    return { success: false, error: 'حدث خطأ أثناء حفظ الصورة' }
-  }
-})
-
-// Renders an HTML page offscreen to PDF bytes.
-async function renderHtmlToPdf(htmlContent) {
-  const tempPath = path.join(app.getPath('temp'), `print_${Date.now()}.html`)
-  fs.writeFileSync(tempPath, htmlContent, 'utf-8')
-  const printWin = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: false, contextIsolation: true } })
-  try {
-    await printWin.loadFile(tempPath)
-    await printWin.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true')
-    return await printWin.webContents.printToPDF({
-      printBackground: true,
-      margin: { marginType: 'custom', top: 10, bottom: 10, left: 10, right: 10 }
-    })
-  } finally {
-    printWin.destroy()
-    try { fs.unlinkSync(tempPath) } catch (_) {}
-  }
+    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })
+  } finally { win.destroy() }
 }
 
-ipcMain.handle('print-to-pdf', async (event, htmlContent) => {
+// One tall PNG, A4 width at 2x for sharp text.
+async function docToImage(html) {
+  const zoom = 2
+  const win = await openDocWindow(html, { offscreen: true, zoom })
   try {
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      title: 'حفظ الفاتورة كـ PDF',
-      defaultPath: `invoice_${Date.now()}.pdf`,
-      filters: [{ name: 'PDF', extensions: ['pdf'] }]
-    })
-    if (canceled || !filePath) return { success: false, message: 'Canceled' }
-    fs.writeFileSync(filePath, await renderHtmlToPdf(htmlContent))
-    return { success: true, filePath }
-  } catch (error) {
-    console.error('PDF generation error:', error)
-    return { success: false, error: 'حدث خطأ أثناء إنشاء الـ PDF' }
-  }
-})
+    const cssHeight = await win.webContents.executeJavaScript('Math.ceil(document.documentElement.scrollHeight)')
+    win.setContentSize(Math.round(A4_WIDTH_PX * zoom), Math.min(Math.max(cssHeight * zoom, 400), 16000))
+    await new Promise(r => setTimeout(r, 300))
+    return (await win.webContents.capturePage()).toPNG()
+  } finally { win.destroy() }
+}
 
-// ── Windows Share sheet (WhatsApp, Outlook, Nearby sharing...) ──
-// ShareHelper.exe is a tiny C# program (electron/share-helper) that opens the sheet for one file.
+function docPrint(html) {
+  return openDocWindow(html).then(win => new Promise(resolve => {
+    win.webContents.print({ silent: false, printBackground: true }, (ok, reason) => {
+      win.destroy()
+      resolve(ok || reason === 'cancelled' ? { success: true } : { success: false, error: 'تعذرت الطباعة' })
+    })
+  }))
+}
+
+function safeFileName(name) {
+  return String(name || 'document').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 80) || 'document'
+}
+
+async function saveWithDialog(bytes, name, ext) {
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: ext === 'pdf' ? 'حفظ PDF' : 'حفظ صورة',
+    defaultPath: path.join(app.getPath('documents'), `${safeFileName(name)}.${ext}`),
+    filters: [ext === 'pdf' ? { name: 'PDF', extensions: ['pdf'] } : { name: 'PNG', extensions: ['png'] }]
+  })
+  if (canceled || !filePath) return { success: false, message: 'Canceled' }
+  fs.writeFileSync(filePath, bytes)
+  return { success: true, filePath }
+}
+
+// ShareHelper.exe is a tiny C# program (electron/share-helper) that opens the Windows Share sheet for one file.
 function shareHelperPath() {
   return path.join(__dirname, 'share-helper', 'ShareHelper.exe').replace('app.asar', 'app.asar.unpacked')
 }
 
-// Writes the bytes to a temp file with a readable name and opens the Share sheet for it.
-function shareBytes(bytes, baseName, ext) {
-  const dir = path.join(app.getPath('temp'), 'AlTahanShare')
-  fs.mkdirSync(dir, { recursive: true })
-  // Clean files from earlier shares (older than an hour).
-  for (const f of fs.readdirSync(dir)) {
-    try { const p = path.join(dir, f); if (Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.unlinkSync(p) } catch (_) {}
-  }
-  const safe = String(baseName || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80)
-  const filePath = path.join(dir, `${safe}.${ext}`)
-  fs.writeFileSync(filePath, bytes)
+function shareBytes(bytes, name, ext) {
   const helper = shareHelperPath()
   if (process.platform !== 'win32' || !fs.existsSync(helper)) throw new Error('المشاركة غير متاحة على هذا الجهاز')
-  const child = require('child_process').spawn(helper, [filePath, safe], { detached: true, stdio: 'ignore' })
-  child.unref()
+  const dir = path.join(app.getPath('temp'), 'AlTahanShare')
+  fs.mkdirSync(dir, { recursive: true })
+  for (const f of fs.readdirSync(dir)) { // clean files from shares older than an hour
+    try { const p = path.join(dir, f); if (Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.unlinkSync(p) } catch (_) {}
+  }
+  const safe = safeFileName(name)
+  const filePath = path.join(dir, `${safe}.${ext}`)
+  fs.writeFileSync(filePath, bytes)
+  require('child_process').spawn(helper, [filePath, safe], { detached: true, stdio: 'ignore' }).unref()
+  return { success: true }
 }
 
-ipcMain.handle('share-file', async (event, htmlContent, baseName, kind) => {
+// action: print | pdf | image | share-pdf | share-image
+ipcMain.handle('document-output', async (event, html, name, action) => {
   try {
-    if (kind === 'image') shareBytes((await renderHtmlToImage(htmlContent)).toPNG(), baseName, 'png')
-    else shareBytes(await renderHtmlToPdf(htmlContent), baseName, 'pdf')
-    return { success: true }
+    switch (action) {
+      case 'print': return await docPrint(html)
+      case 'pdf': return await saveWithDialog(await docToPdf(html), name, 'pdf')
+      case 'image': return await saveWithDialog(await docToImage(html), name, 'png')
+      case 'share-pdf': return shareBytes(await docToPdf(html), name, 'pdf')
+      case 'share-image': return shareBytes(await docToImage(html), name, 'png')
+      default: return { success: false, error: 'Unknown action' }
+    }
   } catch (error) {
-    console.error('Share error:', error)
-    return { success: false, error: error.message || 'حدث خطأ أثناء المشاركة' }
-  }
-})
-
-// Shares the page currently on screen as PDF (statements), using its print styles.
-ipcMain.handle('share-page-pdf', async (event, baseName) => {
-  try {
-    const pdf = await event.sender.printToPDF({ printBackground: true, margin: { marginType: 'custom', top: 10, bottom: 10, left: 10, right: 10 } })
-    shareBytes(pdf, baseName, 'pdf')
-    return { success: true }
-  } catch (error) {
-    console.error('Share page error:', error)
-    return { success: false, error: error.message || 'حدث خطأ أثناء المشاركة' }
+    console.error('Document output error:', error)
+    return { success: false, error: error.message || 'حدث خطأ أثناء تجهيز المستند' }
   }
 })
 

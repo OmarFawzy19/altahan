@@ -2,10 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
   platform: process.platform,
-  printToPDF: (htmlContent) => ipcRenderer.invoke('print-to-pdf', htmlContent),
-  saveAsImage: (htmlContent, baseName) => ipcRenderer.invoke('save-as-image', htmlContent, baseName),
-  shareFile: (htmlContent, baseName, kind) => ipcRenderer.invoke('share-file', htmlContent, baseName, kind),
-  sharePagePdf: (baseName) => ipcRenderer.invoke('share-page-pdf', baseName),
+  // Print / save / share one document page (see electron/main.cjs document-output).
+  documentOutput: (html, name, action) => ipcRenderer.invoke('document-output', html, name, action),
   restoreDatabase: () => ipcRenderer.invoke('restore-database'),
   chooseBackupFolder: () => ipcRenderer.invoke('choose-backup-folder'),
   getVersion: () => ipcRenderer.invoke('app-version'),

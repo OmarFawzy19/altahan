@@ -1,5 +1,6 @@
-import { shareHtml, canShare } from '@/lib/share';
-import { printWhenReady } from '@/lib/print';
+import { buildDocument, docHeader, docFooter, outputDocument, DocAction, docFileName } from '@/lib/document';
+import { DocumentActions } from '@/components/DocumentActions';
+import { useCompanySettings, esc } from '@/lib/company';
 import { useState, useEffect } from 'react';
 import { ExpensesAPI, Expense, ExpenseReport, DateFilter } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +15,7 @@ import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Receipt, Plus, Trash2, CalendarDays, RotateCcw,
-  TrendingDown, BarChart3, Layers, FileText, Printer, Download, Share2
+  TrendingDown, BarChart3, Layers, FileText
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 
@@ -421,6 +422,7 @@ export default function ExpensesPage() {
 
 // ── Expense Statement Modal ──────────────────────────────────────────────
 function ExpenseStatementModal() {
+  const company = useCompanySettings();
   const categorySuggestions = useCategorySuggestions();
   const [open, setOpen] = useState(false);
   const [statement, setStatement] = useState<Expense[]>([]);
@@ -464,56 +466,35 @@ function ExpenseStatementModal() {
     if (open) loadStatement();
   }, [open, activePeriod, dateFrom, dateTo, catFilter]);
 
-  // The statement as a standalone HTML page (used by print and share).
-  const buildStatementHtml = () => {
-    let rowsHtml = statement.map(exp => `
+  // The statement as a standard A4 document (print / PDF / image / share).
+  const runDocument = async (action: DocAction) => {
+    const rowsHtml = statement.map(exp => `
       <tr>
         <td>${formatDate(exp.created_at)}</td>
-        <td>${exp.category}</td>
+        <td>${esc(exp.category)}</td>
         <td>${formatCurrency(exp.amount)}</td>
-        <td>${exp.note || '—'}</td>
+        <td>${esc(exp.note || '—')}</td>
       </tr>
     `).join('');
-
-    return `
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta charset="utf-8" />
-        <title>كشف حساب المصروفات</title>
-        <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-        <style>
-          body { font-family:'Readex Pro',Tahoma,sans-serif; direction: rtl; padding: 20px; }
-          h1 { text-align: center; margin-bottom: 20px; color: #2a211b; }
-          .summary { display: flex; justify-content: space-between; margin-bottom: 20px; font-weight: bold; font-size: 18px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          th, td { border: 1px solid #ddd; padding: 8px; text-align: right; }
-          th { background-color: #2a211b; color: white; }
-        </style>
-      </head>
-      <body>
-        <h1>كشف حساب المصروفات</h1>
-        <div class="summary">
-          <span>التصنيف: ${catFilter === 'all' ? 'الكل' : catFilter}</span>
-          <span>إجمالي المصروفات: ${formatCurrency(total)}</span>
-          <span>عدد العمليات: ${statement.length}</span>
-        </div>
-        <table>
-          <thead>
-            <tr><th>التاريخ</th><th>التصنيف</th><th>المبلغ</th><th>ملاحظات</th></tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </body>
-      </html>
-    `;
-  };
-
-  const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    printWindow.document.write(buildStatementHtml());
-    printWindow.document.close();
-    printWhenReady(printWindow);
+    const period = (dateFrom || dateTo) ? `الفترة: ${dateFrom || 'البداية'} إلى ${dateTo || 'اليوم'}` : '';
+    const body = docHeader(company, 'كشف حساب المصروفات', [
+      `التصنيف: ${catFilter === 'all' ? 'الكل' : catFilter}`, period, `تاريخ الإصدار: ${new Date().toLocaleDateString('ar-EG')}`,
+    ]) + `
+      <style>
+        .exp-summary { display:flex; justify-content:space-between; margin-bottom:16px; font-weight:700; font-size:16px; }
+        .exp-table th, .exp-table td { border:1px solid #ddd; padding:8px; text-align:right; }
+        .exp-table th { background:#2a211b; color:#fff; }
+        .exp-table tbody tr:nth-child(even) { background:#f8f9fa; }
+      </style>
+      <div class="exp-summary">
+        <span>إجمالي المصروفات: ${formatCurrency(total)}</span>
+        <span>عدد العمليات: ${statement.length}</span>
+      </div>
+      <table class="exp-table">
+        <thead><tr><th>التاريخ</th><th>التصنيف</th><th>المبلغ</th><th>ملاحظات</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>` + docFooter(company);
+    await outputDocument(buildDocument('كشف حساب المصروفات', body), docFileName('Expenses-Statement'), action);
   };
 
   return (
@@ -591,10 +572,7 @@ function ExpenseStatementModal() {
 
         <div className="p-4 border-t border-border bg-muted/30 flex justify-end gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>إغلاق</Button>
-          <Button onClick={handlePrint} disabled={statement.length === 0} className="gap-2"><Printer className="w-4 h-4"/> طباعة الكشف</Button>
-          {canShare() && (
-            <Button onClick={() => shareHtml(buildStatementHtml(), 'كشف_المصروفات', 'pdf')} disabled={statement.length === 0} variant="outline" className="gap-2"><Share2 className="w-4 h-4"/> مشاركة PDF</Button>
-          )}
+          <DocumentActions run={runDocument} disabled={statement.length === 0} />
         </div>
       </DialogContent>
     </Dialog>
