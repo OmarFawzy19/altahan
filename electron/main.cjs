@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, clipboard, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const path = require('path')
 
 const fs = require('fs')
@@ -145,22 +145,23 @@ ipcMain.handle('save-as-image', async (event, htmlContent, baseName) => {
   }
 })
 
-// Copies the invoice image to the clipboard and opens WhatsApp; the user picks the chat and presses Ctrl+V.
-ipcMain.handle('share-whatsapp', async (event, htmlContent) => {
+// Renders an HTML page offscreen to PDF bytes.
+async function renderHtmlToPdf(htmlContent) {
+  const tempPath = path.join(app.getPath('temp'), `print_${Date.now()}.html`)
+  fs.writeFileSync(tempPath, htmlContent, 'utf-8')
+  const printWin = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: false, contextIsolation: true } })
   try {
-    const image = await renderHtmlToImage(htmlContent)
-    clipboard.writeImage(image)
-    try {
-      await shell.openExternal('whatsapp://')
-    } catch (_) {
-      await shell.openExternal('https://web.whatsapp.com/')
-    }
-    return { success: true }
-  } catch (error) {
-    console.error('WhatsApp share error:', error)
-    return { success: false, error: 'حدث خطأ أثناء تجهيز الصورة للواتساب' }
+    await printWin.loadFile(tempPath)
+    await printWin.webContents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true')
+    return await printWin.webContents.printToPDF({
+      printBackground: true,
+      margin: { marginType: 'custom', top: 10, bottom: 10, left: 10, right: 10 }
+    })
+  } finally {
+    printWin.destroy()
+    try { fs.unlinkSync(tempPath) } catch (_) {}
   }
-})
+}
 
 ipcMain.handle('print-to-pdf', async (event, htmlContent) => {
   try {
@@ -168,46 +169,61 @@ ipcMain.handle('print-to-pdf', async (event, htmlContent) => {
       title: 'حفظ الفاتورة كـ PDF',
       defaultPath: `invoice_${Date.now()}.pdf`,
       filters: [{ name: 'PDF', extensions: ['pdf'] }]
-    });
-
-    if (canceled || !filePath) return { success: false, message: 'Canceled' };
-
-    // Create a temporary file to accurately capture paths via base tag
-    const tempPath = path.join(app.getPath('temp'), `print_${Date.now()}.html`);
-    fs.writeFileSync(tempPath, htmlContent, 'utf-8');
-
-    // Create a hidden window
-    const printWin = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        nodeIntegration: false,
-        contextIsolation: true
-      }
-    });
-
-    await printWin.loadFile(tempPath);
-
-    const pdfData = await printWin.webContents.printToPDF({
-      printBackground: true,
-      margin: {
-        marginType: 'custom',
-        top: 10, bottom: 10, left: 10, right: 10
-      }
-    });
-
-    fs.writeFileSync(filePath, pdfData);
-    printWin.close();
-    
-    try {
-      fs.unlinkSync(tempPath); // cleanup temporary html
-    } catch(e) {}
-
-    return { success: true, filePath };
+    })
+    if (canceled || !filePath) return { success: false, message: 'Canceled' }
+    fs.writeFileSync(filePath, await renderHtmlToPdf(htmlContent))
+    return { success: true, filePath }
   } catch (error) {
-    console.error('PDF generation error:', error);
-    return { success: false, error: 'حدث خطأ أثناء إنشاء الـ PDF' };
+    console.error('PDF generation error:', error)
+    return { success: false, error: 'حدث خطأ أثناء إنشاء الـ PDF' }
   }
-});
+})
+
+// ── Windows Share sheet (WhatsApp, Outlook, Nearby sharing...) ──
+// ShareHelper.exe is a tiny C# program (electron/share-helper) that opens the sheet for one file.
+function shareHelperPath() {
+  return path.join(__dirname, 'share-helper', 'ShareHelper.exe').replace('app.asar', 'app.asar.unpacked')
+}
+
+// Writes the bytes to a temp file with a readable name and opens the Share sheet for it.
+function shareBytes(bytes, baseName, ext) {
+  const dir = path.join(app.getPath('temp'), 'AlTahanShare')
+  fs.mkdirSync(dir, { recursive: true })
+  // Clean files from earlier shares (older than an hour).
+  for (const f of fs.readdirSync(dir)) {
+    try { const p = path.join(dir, f); if (Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.unlinkSync(p) } catch (_) {}
+  }
+  const safe = String(baseName || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80)
+  const filePath = path.join(dir, `${safe}.${ext}`)
+  fs.writeFileSync(filePath, bytes)
+  const helper = shareHelperPath()
+  if (process.platform !== 'win32' || !fs.existsSync(helper)) throw new Error('المشاركة غير متاحة على هذا الجهاز')
+  const child = require('child_process').spawn(helper, [filePath, safe], { detached: true, stdio: 'ignore' })
+  child.unref()
+}
+
+ipcMain.handle('share-file', async (event, htmlContent, baseName, kind) => {
+  try {
+    if (kind === 'image') shareBytes((await renderHtmlToImage(htmlContent)).toPNG(), baseName, 'png')
+    else shareBytes(await renderHtmlToPdf(htmlContent), baseName, 'pdf')
+    return { success: true }
+  } catch (error) {
+    console.error('Share error:', error)
+    return { success: false, error: error.message || 'حدث خطأ أثناء المشاركة' }
+  }
+})
+
+// Shares the page currently on screen as PDF (statements), using its print styles.
+ipcMain.handle('share-page-pdf', async (event, baseName) => {
+  try {
+    const pdf = await event.sender.printToPDF({ printBackground: true, margin: { marginType: 'custom', top: 10, bottom: 10, left: 10, right: 10 } })
+    shareBytes(pdf, baseName, 'pdf')
+    return { success: true }
+  } catch (error) {
+    console.error('Share page error:', error)
+    return { success: false, error: error.message || 'حدث خطأ أثناء المشاركة' }
+  }
+})
 
 // ── Pick a folder for backups (defaults to the Google Drive folder) ─────────
 function findGoogleDriveFolder() {

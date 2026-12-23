@@ -1,3 +1,4 @@
+import { sharePage, canShare } from '@/lib/share';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { CustomersAPI, InvoicesAPI, PaymentsAPI, Customer, Invoice, Payment } from '@/lib/api';
@@ -5,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { ArrowRight, Printer, Trash2 } from 'lucide-react';
+import { ArrowRight, Printer, Share2, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface StatementEntry {
@@ -182,10 +183,18 @@ export default function CustomerStatementPage() {
             <p className="text-sm text-muted-foreground">{customer.phone} • {customer.address}</p>
           </div>
         </div>
-        <Button onClick={handlePrint} className="no-print gap-2">
+        <div className="no-print flex gap-2">
+          <Button onClick={handlePrint} className="gap-2">
           <Printer className="w-4 h-4" />
           طباعة كشف الحساب
         </Button>
+          {canShare() && (
+            <Button onClick={() => sharePage(`كشف_حساب_${customer.name}`)} variant="outline" className="gap-2">
+              <Share2 className="w-4 h-4" />
+              مشاركة PDF
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Summary Cards */}

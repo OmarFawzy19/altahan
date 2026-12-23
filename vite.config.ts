@@ -11,6 +11,10 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
+    // Don't watch runtime files (DB, backups, builds): they change while the app runs and crash the watcher.
+    watch: {
+      ignored: ["**/data/**", "**/backups/**", "**/release/**", "**/*.db", "**/*.db-*"],
+    },
     proxy: {
       '/api': 'http://localhost:3001'
     }

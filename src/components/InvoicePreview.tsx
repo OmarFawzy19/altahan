@@ -1,9 +1,10 @@
+import { shareHtml, canShare } from '@/lib/share';
 import { printWhenReady } from '@/lib/print';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Invoice, InvoicesAPI } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Printer, Download, ImageDown, Send } from 'lucide-react';
+import { Printer, Download, ImageDown, Share2 } from 'lucide-react';
 import { useRef, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useCompanySettings, bannerSrc } from '@/lib/company';
@@ -136,21 +137,13 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
     }
   };
 
-  // Image goes to the clipboard and WhatsApp opens; the user picks the chat and pastes.
-  const handleShareWhatsApp = async (printFirst = false) => {
+  // Opens the Windows Share sheet (WhatsApp...) with the invoice as PDF or image.
+  const handleShare = async (kind: 'pdf' | 'image') => {
     const content = printRef.current;
-    if (!content || !window.electronAPI?.shareWhatsApp) return;
-    if (printFirst) handlePrint();
+    if (!content) return;
     setIsSharing(true);
-    try {
-      const result = await window.electronAPI.shareWhatsApp(buildExportHtml(content));
-      if (result.success) toast.success('صورة الفاتورة اتنسخت. اختار الشخص في واتساب ودوس Ctrl+V', { duration: 8000 });
-      else if (result.error) toast.error(result.error);
-    } catch {
-      toast.error('حدث خطأ أثناء الإرسال');
-    } finally {
-      setIsSharing(false);
-    }
+    await shareHtml(buildExportHtml(content), `فاتورة_${invoice.number}`, kind);
+    setIsSharing(false);
   };
 
   const handleDownloadPDF = async () => {
@@ -205,13 +198,13 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
               <ImageDown className="w-4 h-4" /> {isSavingImage ? 'جاري الحفظ...' : 'حفظ صورة'}
             </Button>
           )}
-          {window.electronAPI?.shareWhatsApp && (
+          {canShare() && (
             <>
-              <Button onClick={() => handleShareWhatsApp(false)} variant="outline" className="gap-2" disabled={isSharing}>
-                <Send className="w-4 h-4" /> {isSharing ? 'جاري التجهيز...' : 'صورة وإرسال'}
+              <Button onClick={() => handleShare('image')} variant="outline" className="gap-2" disabled={isSharing}>
+                <Share2 className="w-4 h-4" /> مشاركة صورة
               </Button>
-              <Button onClick={() => handleShareWhatsApp(true)} variant="outline" className="gap-2" disabled={isSharing}>
-                <Printer className="w-4 h-4" /> طباعة وإرسال
+              <Button onClick={() => handleShare('pdf')} variant="outline" className="gap-2" disabled={isSharing}>
+                <Share2 className="w-4 h-4" /> مشاركة PDF
               </Button>
             </>
           )}

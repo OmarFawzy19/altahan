@@ -12,7 +12,8 @@ interface Window {
     printToPDF: (htmlContent: string) => Promise<{ success: boolean; filePath?: string; error?: string; message?: string }>;
     restoreDatabase: () => Promise<{ success: boolean; error?: string; message?: string }>;
     chooseBackupFolder?: () => Promise<string | null>;
-    shareWhatsApp?: (htmlContent: string) => Promise<{ success: boolean; error?: string }>;
+    shareFile?: (htmlContent: string, baseName: string, kind: 'pdf' | 'image') => Promise<{ success: boolean; error?: string }>;
+    sharePagePdf?: (baseName: string) => Promise<{ success: boolean; error?: string }>;
     saveAsImage?: (htmlContent: string, baseName?: string) => Promise<{ success: boolean; filePath?: string; error?: string; message?: string }>;
     getVersion?: () => Promise<string>;
     getUpdateState?: () => Promise<UpdateState>;

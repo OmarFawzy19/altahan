@@ -11,7 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, Printer, Download, ImageDown } from 'lucide-react';
+import { Plus, Trash2, FileText, Save, ChevronDown, ChevronUp, Printer, Download, ImageDown, Share2 } from 'lucide-react';
+import { shareHtml, canShare } from '@/lib/share';
 import { toast } from 'sonner';
 import { useCompanySettings, bannerSrc, esc } from '@/lib/company';
 
@@ -220,7 +221,9 @@ ${companyHeaderHtml}
   // ── Download PDF via Electron (fallback to print) ──
   const [generatingPDF, setGeneratingPDF] = useState<string | null>(null);
 
-  const handleDownloadPDF = async (q: Quotation, asImage = false) => {
+  // mode: save as PDF/image, or open the Windows Share sheet with it.
+  const handleDownloadPDF = async (q: Quotation, mode: 'pdf' | 'image' | 'share-pdf' | 'share-image' = 'pdf') => {
+    const asImage = mode === 'image';
     if (!window.electronAPI?.printToPDF) {
       handlePrintQuotation(q);
       return;
@@ -304,6 +307,12 @@ ${companyHeaderHtml}
           ${companyFooterHtml}
         </div>
       </body></html>`;
+
+    if (mode === 'share-pdf' || mode === 'share-image') {
+      await shareHtml(html, `عرض_سعر_${q.number}`, mode === 'share-pdf' ? 'pdf' : 'image');
+      setGeneratingPDF(null);
+      return;
+    }
 
     try {
       const result = asImage && window.electronAPI.saveAsImage
@@ -521,10 +530,20 @@ ${companyHeaderHtml}
                         title="حفظ صورة"
                         aria-label="حفظ صورة"
                         disabled={generatingPDF === q.id}
-                        onClick={() => handleDownloadPDF(q, true)}
+                        onClick={() => handleDownloadPDF(q, 'image')}
                       >
                         <ImageDown className="w-4 h-4" />
                       </Button>
+                    )}
+                    {canShare() && (
+                      <>
+                        <Button variant="ghost" size="icon" title="مشاركة صورة" aria-label="مشاركة صورة" disabled={generatingPDF === q.id} onClick={() => handleDownloadPDF(q, 'share-image')}>
+                          <Share2 className="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" title="مشاركة PDF" aria-label="مشاركة PDF" disabled={generatingPDF === q.id} onClick={() => handleDownloadPDF(q, 'share-pdf')}>
+                          <FileText className="w-4 h-4" />
+                        </Button>
+                      </>
                     )}
                     <Button
                       variant="ghost"

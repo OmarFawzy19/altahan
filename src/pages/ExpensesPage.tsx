@@ -1,3 +1,5 @@
+import { shareHtml, canShare } from '@/lib/share';
+import { printWhenReady } from '@/lib/print';
 import { useState, useEffect } from 'react';
 import { ExpensesAPI, Expense, ExpenseReport, DateFilter } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +14,7 @@ import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Receipt, Plus, Trash2, CalendarDays, RotateCcw,
-  TrendingDown, BarChart3, Layers, FileText, Printer, Download
+  TrendingDown, BarChart3, Layers, FileText, Printer, Download, Share2
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 
@@ -462,10 +464,8 @@ function ExpenseStatementModal() {
     if (open) loadStatement();
   }, [open, activePeriod, dateFrom, dateTo, catFilter]);
 
-  const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    
+  // The statement as a standalone HTML page (used by print and share).
+  const buildStatementHtml = () => {
     let rowsHtml = statement.map(exp => `
       <tr>
         <td>${formatDate(exp.created_at)}</td>
@@ -475,9 +475,10 @@ function ExpenseStatementModal() {
       </tr>
     `).join('');
 
-    printWindow.document.write(`
+    return `
       <html dir="rtl" lang="ar">
       <head>
+        <meta charset="utf-8" />
         <title>كشف حساب المصروفات</title>
         <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
@@ -504,10 +505,15 @@ function ExpenseStatementModal() {
         </table>
       </body>
       </html>
-    `);
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    printWindow.document.write(buildStatementHtml());
     printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => printWindow.print(), 500);
+    printWhenReady(printWindow);
   };
 
   return (
@@ -586,6 +592,9 @@ function ExpenseStatementModal() {
         <div className="p-4 border-t border-border bg-muted/30 flex justify-end gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>إغلاق</Button>
           <Button onClick={handlePrint} disabled={statement.length === 0} className="gap-2"><Printer className="w-4 h-4"/> طباعة الكشف</Button>
+          {canShare() && (
+            <Button onClick={() => shareHtml(buildStatementHtml(), 'كشف_المصروفات', 'pdf')} disabled={statement.length === 0} variant="outline" className="gap-2"><Share2 className="w-4 h-4"/> مشاركة PDF</Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

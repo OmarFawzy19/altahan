@@ -1,7 +1,7 @@
 {
   "name": "al-tahan-group",
   "private": true,
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "الطحان جروب - نظام إدارة الأعمال",
   "author": "Al Tahan Group",
   "type": "module",
@@ -115,7 +115,8 @@
     },
     "asar": true,
     "asarUnpack": [
-      "**/node_modules/better-sqlite3/**/*"
+      "**/node_modules/better-sqlite3/**/*",
+      "electron/share-helper/**/*"
     ],
     "files": [
       "dist/**/*",

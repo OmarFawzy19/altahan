@@ -1,3 +1,4 @@
+import { sharePage, canShare } from '@/lib/share';
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { PersonalAccountsAPI, PersonalAccount, PersonalTransactionEntry, DateFilter } from '@/lib/api';
@@ -10,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowRight, Printer, CalendarDays, RotateCcw, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { ArrowRight, Printer, Share2, CalendarDays, RotateCcw, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 
 type PeriodPreset = 'last_month' | 'last_3_months' | 'last_6_months';
 
@@ -96,10 +97,18 @@ export default function PersonStatementPage() {
             </p>
           </div>
         </div>
-        <Button onClick={handlePrint} className="no-print gap-2">
+        <div className="no-print flex gap-2">
+          <Button onClick={handlePrint} className="gap-2">
           <Printer className="w-4 h-4" />
           طباعة
         </Button>
+          {canShare() && (
+            <Button onClick={() => sharePage(`كشف_حساب_${person.name}`)} variant="outline" className="gap-2">
+              <Share2 className="w-4 h-4" />
+              مشاركة PDF
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Summary Cards */}
