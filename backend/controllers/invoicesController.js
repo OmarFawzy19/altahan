@@ -271,9 +271,11 @@ exports.getDetails = (req, res) => {
     const invoice = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-    // Fallback: if somehow total_debt_snapshot wasn't recorded (old invoices), we try to read live balance
+    // The balance right after this invoice, stored when it was saved (and kept in step by edits).
+    // A stored 0 is a real value (the customer owed nothing then), so it is shown as 0.
+    // Only a missing value (NULL) falls back to the live balance.
     let totalDebt = invoice.total_debt_snapshot;
-    if (totalDebt == null || totalDebt === 0) {
+    if (totalDebt == null) {
       if (invoice.type === 'sale') {
          const customer = db.prepare('SELECT balance FROM customers WHERE id = ?').get(invoice.entity_id);
          totalDebt = customer ? customer.balance : invoice.remaining;
