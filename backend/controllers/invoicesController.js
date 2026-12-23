@@ -30,6 +30,7 @@ function withItems(invoice) {
     status:             invoice.status,
     originalInvoiceId:  invoice.original_invoice_id || null,
     paymentTerm:        invoice.payment_term || null,
+    paymentSource:      invoice.payment_source || undefined,
     items,
   };
 }
@@ -146,8 +147,8 @@ exports.add = (req, res) => {
     const paidCash = (Number(paid) || 0) - creditUsed;
 
     const insertInvoice = db.prepare(`
-      INSERT INTO invoices (id, number, type, date, entity_id, entity_name, total, subtotal, discount, paid, remaining, status, original_invoice_id, paid_from_credit, payment_term)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO invoices (id, number, type, date, entity_id, entity_name, total, subtotal, discount, paid, remaining, status, original_invoice_id, paid_from_credit, payment_term, payment_source)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const insertItem = db.prepare(`
       INSERT INTO invoice_items (id, invoice_id, product_id, product_name, quantity, unit_price, total)
@@ -156,7 +157,8 @@ exports.add = (req, res) => {
 
     const addInvoiceTx = db.transaction(() => {
       insertInvoice.run(id, number, type, date, entityId, entityName, total, subtotal || total, discount || 0, paid, remaining, status, originalInvoiceId || null, creditUsed,
-        paymentTerm === 'credit' || paymentTerm === 'cash' ? paymentTerm : null);
+        paymentTerm === 'credit' || paymentTerm === 'cash' ? paymentTerm : null,
+        type === 'purchase' && !isReturn ? (paymentSource === 'external' ? 'external' : 'wallet') : null);
       for (const item of items) {
         const unitPrice = item.unitPrice ?? item.unit_price;
         insertItem.run(
@@ -485,5 +487,180 @@ exports.migrateSnapshots = (req, res) => {
     res.json({ success: true, updatedCount, balances });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+//  EDIT AN INVOICE
+// ════════════════════════════════════════════════════════════════════════════
+// Changes items / prices / discount / cash paid / payment term (and, for a
+// purchase, where the cash came from) of a normal sale or purchase invoice.
+// Same number, date and customer/supplier.
+//
+// Instead of undoing the old invoice and redoing it, only the DIFFERENCE is
+// applied, everything inside one transaction (if any step fails nothing changes):
+//   - stock (sales): per product, new quantity minus old quantity;
+//   - wallet: the invoice's cash effect is read from its own wallet entries
+//     (the real history) and one "تعديل فاتورة" entry brings it to the new value;
+//   - customer/supplier balance: new debt minus old debt; the debt snapshots of
+//     this invoice and every later one for the same person shift by the same
+//     amount, so "previous debt" on reprinted invoices stays right.
+// Credit taken from an advance balance (paid_from_credit) stays as it was.
+// Not allowed: returns, and invoices that have returns (those are tied to the quantities).
+
+const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
+const userError = msg => Object.assign(new Error(msg), { status: 400 });
+
+// Net cash this invoice has moved in the wallet so far (in − out).
+function walletNetFor(invoiceId) {
+  return db.prepare(`
+    SELECT COALESCE(SUM(CASE WHEN type = 'in' THEN amount ELSE -amount END), 0) AS net
+    FROM wallet_transactions WHERE wallet_id = 1 AND reference_id = ?
+  `).get(invoiceId).net;
+}
+
+// Purchase: 'wallet' or 'external'. Older rows have no payment_source, so it is
+// inferred: cash was paid but the wallet never moved => it was paid from outside.
+function purchaseSourceOf(inv) {
+  if (inv.payment_source === 'wallet' || inv.payment_source === 'external') return inv.payment_source;
+  const cash = (inv.paid || 0) - (inv.paid_from_credit || 0);
+  return cash > 0.001 && Math.abs(walletNetFor(inv.id)) < 0.001 ? 'external' : 'wallet';
+}
+
+function editBlockReason(inv) {
+  if (inv.status === 'مرتجع') return 'لا يمكن تعديل فاتورة مرتجع';
+  const r = db.prepare("SELECT COUNT(*) AS cnt FROM invoices WHERE original_invoice_id = ? AND status = 'مرتجع'").get(inv.id);
+  if (r.cnt > 0) return `الفاتورة دي عليها ${r.cnt} مرتجع، ومينفعش تتعدل. احذف المرتجع الأول لو محتاج تعدلها.`;
+  return null;
+}
+
+// GET /api/invoices/:id/edit-info
+exports.getEditInfo = (req, res) => {
+  try {
+    const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
+    if (!inv) return res.status(404).json({ error: 'الفاتورة غير موجودة' });
+    const reason = editBlockReason(inv);
+    const credit = r2(inv.paid_from_credit || 0);
+    res.json({
+      canEdit: !reason,
+      reason,
+      paidCash: r2((inv.paid || 0) - credit),
+      paidFromCredit: credit,
+      paymentSource: inv.type === 'purchase' ? purchaseSourceOf(inv) : null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// PUT /api/invoices/:id
+// body: { items: [{productId, productName, quantity, unitPrice}], discount (amount),
+//         paidCash, paymentTerm?, paymentSource? (purchase) }
+exports.update = (req, res) => {
+  try {
+    const walletController = require('./walletController');
+    const inv = db.prepare('SELECT rowid AS rid, * FROM invoices WHERE id = ?').get(req.params.id);
+    if (!inv) return res.status(404).json({ error: 'الفاتورة غير موجودة' });
+    const blocked = editBlockReason(inv);
+    if (blocked) return res.status(400).json({ error: blocked });
+
+    const isSale = inv.type === 'sale';
+    const { items, discount = 0, paidCash = 0, paymentTerm, paymentSource } = req.body || {};
+
+    // ── Validate the new invoice ──
+    if (!Array.isArray(items) || items.length === 0) throw userError('لازم يكون في الفاتورة منتج واحد على الأقل');
+    const newItems = items.map((it, i) => {
+      const name = String(it.productName || '').trim();
+      const q = Number(it.quantity), p = Number(it.unitPrice);
+      if (!it.productId || !name) throw userError(`المنتج رقم ${i + 1} ناقص`);
+      if (!Number.isFinite(q) || q <= 0) throw userError(`الكمية لازم تكون أكبر من صفر (${name})`);
+      if (!Number.isFinite(p) || p <= 0) throw userError(`السعر لازم يكون أكبر من صفر (${name})`);
+      return { productId: String(it.productId), productName: name, quantity: q, unitPrice: p, total: r2(q * p) };
+    });
+    const subtotal = r2(newItems.reduce((s, it) => s + it.total, 0));
+    const disc = r2(discount);
+    if (!Number.isFinite(Number(discount)) || disc < 0) throw userError('الخصم لازم يكون صفر أو أكتر');
+    if (disc > subtotal) throw userError('الخصم أكبر من إجمالي الفاتورة');
+    const total = r2(subtotal - disc);
+    const credit = r2(inv.paid_from_credit || 0);
+    const cash = r2(paidCash);
+    if (!Number.isFinite(Number(paidCash)) || cash < 0) throw userError('المدفوع لازم يكون صفر أو أكتر');
+    const paid = r2(cash + credit);
+    if (paid > total + 0.001) {
+      throw userError(credit > 0
+        ? `المدفوع (${cash} كاش + ${credit} من الرصيد المقدم) أكبر من إجمالي الفاتورة (${total})`
+        : `المدفوع (${cash}) أكبر من إجمالي الفاتورة (${total})`);
+    }
+    const remaining = r2(total - paid);
+    const status = paid >= total - 0.001 ? 'مدفوع' : paid > 0 ? 'جزئي' : 'آجل';
+    const term = paymentTerm === 'cash' || paymentTerm === 'credit' ? paymentTerm : inv.payment_term;
+    const source = isSale ? null
+      : (paymentSource === 'wallet' || paymentSource === 'external' ? paymentSource : purchaseSourceOf(inv));
+
+    const label = `${isSale ? 'بيع' : 'شراء'} #${inv.number} - ${inv.entity_name}`;
+
+    db.transaction(() => {
+      // 1. Stock (sales only; purchases use supplier products, not the inventory)
+      if (isSale) {
+        const oldItems = db.prepare('SELECT product_id, quantity FROM invoice_items WHERE invoice_id = ?').all(inv.id);
+        const delta = new Map();
+        for (const it of newItems) delta.set(it.productId, (delta.get(it.productId) || 0) + it.quantity);
+        for (const it of oldItems) delta.set(it.product_id, (delta.get(it.product_id) || 0) - it.quantity);
+        for (const [productId, d] of delta) {
+          if (Math.abs(d) < 1e-9) continue;
+          const row = db.prepare('SELECT name, quantity FROM inventory WHERE id = ?').get(productId);
+          if (d > 0) {
+            const name = newItems.find(i => i.productId === productId)?.productName || productId;
+            if (!row) throw userError(`المنتج "${name}" مش موجود في المخزن`);
+            if (row.quantity + 1e-9 < d) throw userError(`المخزن فيه ${row.quantity} بس من "${row.name}"، والتعديل محتاج ${d} زيادة`);
+            db.prepare('UPDATE inventory SET quantity = quantity - ? WHERE id = ?').run(d, productId);
+          } else if (row) {
+            db.prepare('UPDATE inventory SET quantity = quantity + ? WHERE id = ?').run(-d, productId);
+          }
+        }
+      }
+
+      // 2. Wallet: bring this invoice's net cash effect to the new value
+      const wanted = isSale ? cash : (source === 'wallet' ? -cash : 0);
+      const diff = r2(wanted - walletNetFor(inv.id));
+      if (Math.abs(diff) > 0.001) {
+        try {
+          walletController.updateBalance(1, diff, diff > 0 ? 'in' : 'out', 'invoice_edit', inv.id, `تعديل فاتورة ${label}`);
+        } catch (e) {
+          if (e.message === 'رصيد المحفظة غير كافي') {
+            throw userError(`رصيد المحفظة مش كفاية: التعديل ده محتاج يطلّع ${Math.abs(diff)} من المحفظة`);
+          }
+          throw e;
+        }
+      }
+
+      // 3. Customer / supplier balance, and the debt snapshots from this invoice on
+      const oldDebt = Math.max(0, r2((inv.total || 0) - (inv.paid || 0))) + credit;
+      const newDebt = Math.max(0, remaining) + credit;
+      const debtDelta = r2(newDebt - oldDebt);
+      if (Math.abs(debtDelta) > 0.001) {
+        const table = isSale ? 'customers' : 'suppliers';
+        db.prepare(`UPDATE ${table} SET balance = balance + ? WHERE id = ?`).run(debtDelta, inv.entity_id);
+        db.prepare('UPDATE invoices SET total_debt_snapshot = COALESCE(total_debt_snapshot, 0) + ? WHERE entity_id = ? AND rowid >= ?')
+          .run(debtDelta, inv.entity_id, inv.rid);
+      }
+
+      // 4. The invoice itself
+      db.prepare(`
+        UPDATE invoices SET total = ?, subtotal = ?, discount = ?, paid = ?, remaining = ?, status = ?,
+          payment_term = ?, payment_source = ? WHERE id = ?
+      `).run(total, subtotal, disc, paid, remaining, status, term, source, inv.id);
+      db.prepare('DELETE FROM invoice_items WHERE invoice_id = ?').run(inv.id);
+      const insertItem = db.prepare(`
+        INSERT INTO invoice_items (id, invoice_id, product_id, product_name, quantity, unit_price, total)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const it of newItems) insertItem.run(uuidv4(), inv.id, it.productId, it.productName, it.quantity, it.unitPrice, it.total);
+    })();
+
+    res.json(withItems(db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id)));
+  } catch (err) {
+    if (!err.status) console.error('Invoice update error:', err.message);
+    res.status(err.status || 500).json({ error: err.message });
   }
 };

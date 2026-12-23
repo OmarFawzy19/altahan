@@ -215,7 +215,7 @@ export default function SalesInvoicePage() {
           )}
         </CardContent>
       </Card>
-      <InvoicePreview invoice={previewInvoice} open={!!previewInvoice} onClose={() => setPreviewInvoice(null)} />
+      <InvoicePreview invoice={previewInvoice} open={!!previewInvoice} onClose={() => setPreviewInvoice(null)} onInvoiceChange={inv => { setPreviewInvoice(inv); InventoryAPI.list().then(setInventory); CustomersAPI.list().then(setCustomers); }} />
     </div>
   );
 }

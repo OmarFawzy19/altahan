@@ -255,6 +255,10 @@ function setupDatabase() {
     // Column already exists — ignore
   }
 
+  // Purchase invoices: was the cash paid from the wallet or from outside? (NULL on older rows;
+  // invoicesController infers it from the wallet entries linked to the invoice.)
+  try { db.exec(`ALTER TABLE invoices ADD COLUMN payment_source TEXT DEFAULT NULL`); } catch (e) {}
+
   // Payment term shown on the invoice: 'cash' (نقدي) or 'credit' (آجل). Label only, no effect on balances.
   try { db.exec(`ALTER TABLE invoices ADD COLUMN payment_term TEXT DEFAULT NULL`); } catch (e) {}
 

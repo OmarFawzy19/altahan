@@ -161,6 +161,7 @@ exports.getStatement = (req, res) => {
         case 'expense':    typeLabel = 'مصروف'; break;
         case 'transfer':   typeLabel = 'تحويل'; break;
         case 'adjustment': typeLabel = 'تسوية رصيد'; break;
+        case 'invoice_edit': typeLabel = 'تعديل فاتورة'; break;
         default:           typeLabel = tx.source; break;
       }
 

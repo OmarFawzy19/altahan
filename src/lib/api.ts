@@ -85,6 +85,9 @@ export const InvoicesAPI = {
   getReturnSummary: (id: string) => req<ReturnSummary>(`/invoices/${id}/return-summary`),
   add: (data: Omit<Invoice, "id">) => req<Invoice>("/invoices", { method: "POST", body: JSON.stringify(data) }),
   delete: (id: string) => req<void>(`/invoices/${id}`, { method: "DELETE" }),
+  // Edit a normal sale/purchase invoice (see backend invoicesController.update).
+  getEditInfo: (id: string) => req<InvoiceEditInfo>(`/invoices/${id}/edit-info`),
+  update: (id: string, data: InvoiceEditData) => req<Invoice>(`/invoices/${id}`, { method: "PUT", body: JSON.stringify(data) }),
 };
 
 // ── Payments ───────────────────────────────────────────────────────────────
@@ -234,6 +237,15 @@ export interface Invoice {
   paymentSource?: "wallet" | "external";
   originalInvoiceId?: string | null;
   paymentTerm?: "cash" | "credit" | null;
+}
+export interface InvoiceEditInfo {
+  canEdit: boolean; reason: string | null;
+  paidCash: number; paidFromCredit: number; paymentSource: "wallet" | "external" | null;
+}
+export interface InvoiceEditData {
+  items: { productId: string; productName: string; quantity: number; unitPrice: number }[];
+  discount: number; paidCash: number;
+  paymentTerm?: "cash" | "credit"; paymentSource?: "wallet" | "external";
 }
 export interface Payment {
   id: string; date: string; entityType: "customer" | "supplier";

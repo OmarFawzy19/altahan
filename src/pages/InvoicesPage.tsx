@@ -200,7 +200,7 @@ export default function InvoicesPage() {
           </div>
         </CardContent></Card>
       )}
-      <InvoicePreview invoice={previewInvoice} open={!!previewInvoice} onClose={() => setPreviewInvoice(null)} />
+      <InvoicePreview invoice={previewInvoice} open={!!previewInvoice} onClose={() => setPreviewInvoice(null)} onInvoiceChange={inv => { setPreviewInvoice(inv); loadInvoices(); }} />
     </div>
   );
 }

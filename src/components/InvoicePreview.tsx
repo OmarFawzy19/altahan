@@ -1,5 +1,7 @@
 import { buildDocument, elementHtml, outputDocument, DocAction, docFileName } from '@/lib/document';
 import { DocumentActions } from '@/components/DocumentActions';
+import EditInvoiceDialog from '@/components/EditInvoiceDialog';
+import { Pencil } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Invoice, InvoicesAPI } from '@/lib/api';
@@ -16,9 +18,12 @@ interface InvoicePreviewProps {
   invoice: Invoice | null;
   open: boolean;
   onClose: () => void;
+  // When given, the preview shows an "تعديل" button and reports the edited invoice back.
+  onInvoiceChange?: (updated: Invoice) => void;
 }
 
-export default function InvoicePreview({ invoice, open, onClose }: InvoicePreviewProps) {
+export default function InvoicePreview({ invoice, open, onClose, onInvoiceChange }: InvoicePreviewProps) {
+  const [editing, setEditing] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
   const [totalDebt, setTotalDebt] = useState<number>(0);
   const company = useCompanySettings();
@@ -58,6 +63,11 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
         {/* Action buttons */}
         <div className="sticky top-0 z-10 flex gap-2 p-4 bg-background border-b border-border">
           <DocumentActions run={runDocument} />
+          {onInvoiceChange && invoice.status !== 'مرتجع' && (
+            <Button variant="outline" className="gap-2" onClick={() => setEditing(true)}>
+              <Pencil className="w-4 h-4" /> تعديل
+            </Button>
+          )}
           <Button onClick={onClose} variant="ghost" className="mr-auto">إغلاق</Button>
         </div>
 
@@ -306,6 +316,14 @@ export default function InvoicePreview({ invoice, open, onClose }: InvoicePrevie
           </div>
         </div>
       </DialogContent>
+      {onInvoiceChange && editing && (
+        <EditInvoiceDialog
+          invoice={invoice}
+          open={editing}
+          onClose={() => setEditing(false)}
+          onSaved={updated => { setEditing(false); onInvoiceChange(updated); }}
+        />
+      )}
     </Dialog>
   );
 }
