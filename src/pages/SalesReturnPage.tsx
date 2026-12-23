@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { CustomersAPI, InvoicesAPI, Customer, Invoice, ReturnSummary, ReturnSummaryItem } from '@/lib/api';
+import { CustomersAPI, InvoicesAPI, InventoryAPI, Customer, Invoice, InventoryItem, ReturnSummary, ReturnSummaryItem } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,8 @@ import { formatCurrency, formatDate, getPaymentStatus } from '@/lib/formatters';
 import { Undo2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import InvoicePreview from '@/components/InvoicePreview';
+import DirectReturn from '@/components/DirectReturn';
+import { cn } from '@/lib/utils';
 
 export default function SalesReturnPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -20,9 +22,13 @@ export default function SalesReturnPage() {
   const [paidCash, setPaidCash] = useState('');
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
+  // 'direct': return straight from a customer, picking products from the inventory; 'invoice': from an original sale invoice.
+  const [mode, setMode] = useState<'direct' | 'invoice'>('direct');
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
 
   useEffect(() => {
     CustomersAPI.list().then(setCustomers);
+    InventoryAPI.list().then(setInventory);
   }, []);
 
   // When customer changes, fetch their sale invoices (non-returned)
@@ -132,6 +138,20 @@ export default function SalesReturnPage() {
 
       <Card>
         <CardContent className="p-6 space-y-6">
+          <div role="radiogroup" aria-label="نوع المرتجع" className="inline-flex rounded-lg border border-border p-1 bg-muted">
+            {([['direct', 'مرتجع مباشر'], ['invoice', 'من فاتورة بيع']] as const).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}
+                className={cn('px-5 py-1.5 rounded-md text-sm font-semibold', mode === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'direct' ? (
+            <DirectReturn kind="sale" entities={customers}
+              productsFor={() => inventory.map(p => ({ id: p.id, name: p.name, price: p.salePrice }))}
+              onCreated={inv => { setPreviewInvoice(inv); CustomersAPI.list().then(setCustomers); InventoryAPI.list().then(setInventory); }} />
+          ) : (<>
           <div className="bg-warning/10 border border-warning/25 rounded-lg p-3">
             <p className="text-sm text-warning">
               اختر العميل، ثم الفاتورة الأصلية. ستظهر الأصناف بأسعارها الفعلية بعد الخصم.
@@ -291,6 +311,7 @@ export default function SalesReturnPage() {
               )}
             </>
           )}
+          </>)}
         </CardContent>
       </Card>
 

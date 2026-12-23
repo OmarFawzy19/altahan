@@ -9,7 +9,7 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { Undo2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import InvoicePreview from '@/components/InvoicePreview';
-import DirectPurchaseReturn from '@/components/DirectPurchaseReturn';
+import DirectReturn from '@/components/DirectReturn';
 import { cn } from '@/lib/utils';
 
 export default function PurchaseReturnPage() {
@@ -143,7 +143,9 @@ export default function PurchaseReturnPage() {
           </div>
 
           {mode === 'direct' ? (
-            <DirectPurchaseReturn suppliers={suppliers} onCreated={inv => { setPreviewInvoice(inv); SuppliersAPI.list().then(setSuppliers); }} />
+            <DirectReturn kind="purchase" entities={suppliers}
+              productsFor={id => (suppliers.find(x => x.id === id)?.products || []).map(p => ({ id: p.id, name: p.name, price: p.purchasePrice }))}
+              onCreated={inv => { setPreviewInvoice(inv); SuppliersAPI.list().then(setSuppliers); }} />
           ) : (<>
           <div className="bg-warning/10 border border-warning/25 rounded-lg p-3">
             <p className="text-sm text-warning">
