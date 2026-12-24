@@ -35,7 +35,8 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      preload: path.join(__dirname, 'preload.cjs')
+      preload: path.join(__dirname, 'preload.cjs'),
+      devTools: !app.isPackaged
     }
   })
 
@@ -45,7 +46,7 @@ function createWindow() {
     win.loadFile(path.join(__dirname, '../dist/index.html'))
   }
 
-  win.webContents.openDevTools() // 🔥 مهم للديباج
+  if (!app.isPackaged) win.webContents.openDevTools()
 }
 
 app.whenReady().then(async () => {
