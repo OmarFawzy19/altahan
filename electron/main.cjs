@@ -107,11 +107,13 @@ app.on('window-all-closed', () => {
 })
 
 // ── Documents: print / PDF / image / share ──────────────────────────────────
-// Every document (invoice, quotation, statement...) is ONE standalone A4 HTML page
+// Every document (invoice, quotation, statement...) is ONE standalone HTML page
 // built by src/lib/document.ts. All outputs render that same page, so the printed
 // paper, the PDF, the image and the shared file always look the same.
 
-const A4_WIDTH_PX = 794 // 210mm at 96 dpi
+// Paper size comes from the page itself (<body data-paper="A5">); A4 when missing.
+const PAPER_PX = { A4: { width: 794, height: 1123 }, A5: { width: 560, height: 794 } } // at 96 dpi, rounded up (148mm = 559.4px)
+const paperOf = html => (/<body[^>]*data-paper="A5"/.test(html) ? 'A5' : 'A4')
 
 // Readex Pro (Arabic + Latin, 3 weights) as base64 @font-face rules, built once.
 // Replaces the /*DOC_FONTS*/ marker that src/lib/document.ts puts in every document.
@@ -142,8 +144,9 @@ function embedDocFonts(html) {
 async function openDocWindow(html, { offscreen = false, zoom = 1 } = {}) {
   const tempPath = path.join(app.getPath('temp'), `doc_${Date.now()}_${Math.random().toString(36).slice(2)}.html`)
   fs.writeFileSync(tempPath, embedDocFonts(html), 'utf-8')
+  const px = PAPER_PX[paperOf(html)]
   const win = new BrowserWindow({
-    show: false, width: Math.round(A4_WIDTH_PX * zoom), height: 1123,
+    show: false, width: Math.round(px.width * zoom), height: px.height,
     webPreferences: { nodeIntegration: false, contextIsolation: true, offscreen }
   })
   try {
@@ -165,17 +168,17 @@ async function openDocWindow(html, { offscreen = false, zoom = 1 } = {}) {
 async function docToPdf(html) {
   const win = await openDocWindow(html)
   try {
-    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })
+    return await win.webContents.printToPDF({ pageSize: paperOf(html), printBackground: true, preferCSSPageSize: true })
   } finally { win.destroy() }
 }
 
-// One tall PNG, A4 width at 2x for sharp text.
+// One tall PNG, paper width at 2x for sharp text.
 async function docToImage(html) {
   const zoom = 2
   const win = await openDocWindow(html, { offscreen: true, zoom })
   try {
     const cssHeight = await win.webContents.executeJavaScript('Math.ceil(document.documentElement.scrollHeight)')
-    win.setContentSize(Math.round(A4_WIDTH_PX * zoom), Math.min(Math.max(cssHeight * zoom, 400), 16000))
+    win.setContentSize(Math.round(PAPER_PX[paperOf(html)].width * zoom), Math.min(Math.max(cssHeight * zoom, 400), 16000))
     await new Promise(r => setTimeout(r, 300))
     return (await win.webContents.capturePage()).toPNG()
   } finally { win.destroy() }
@@ -183,7 +186,7 @@ async function docToImage(html) {
 
 function docPrint(html) {
   return openDocWindow(html).then(win => new Promise(resolve => {
-    win.webContents.print({ silent: false, printBackground: true }, (ok, reason) => {
+    win.webContents.print({ silent: false, printBackground: true, pageSize: paperOf(html) }, (ok, reason) => {
       win.destroy()
       resolve(ok || reason === 'cancelled' ? { success: true } : { success: false, error: 'تعذرت الطباعة' })
     })

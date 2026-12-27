@@ -10,6 +10,7 @@ export const DEFAULT_COMPANY: CompanySettings = {
   extra: '',
   footer: 'شكراً لتعاملكم معنا',
   banner: '',
+  invoicePaper: '',
 };
 
 let cache: CompanySettings | null = null;
@@ -28,6 +29,11 @@ export function useCompanySettings(): CompanySettings {
     return () => { listeners.delete(setCompany); };
   }, []);
   return company;
+}
+
+// Paper size for invoices. The client prints on A5, so that is the default.
+export function invoicePaperOf(c: CompanySettings): 'A4' | 'A5' {
+  return c.invoicePaper === 'A4' ? 'A4' : 'A5';
 }
 
 export function bannerSrc(c: CompanySettings): string {

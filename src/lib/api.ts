@@ -368,4 +368,5 @@ export interface CompanySettings {
   extra: string;   // e.g. commercial register / tax card, printed under the phones
   footer: string;  // line printed at the bottom of invoices
   banner: string;  // data URL; empty means the built-in Al Tahan banner
+  invoicePaper?: string; // 'A5' | 'A4'; empty means A5
 }

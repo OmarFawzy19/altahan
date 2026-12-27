@@ -1,30 +1,41 @@
 // One standard for every printable document (invoice, quotation, statements, expenses).
 //
-// A document is ONE standalone A4 HTML page. Printing, PDF, image and sharing all
+// A document is ONE standalone HTML page (A4, or A5 for invoices). Printing, PDF, image and sharing all
 // render that same page in Electron (see electron/main.cjs "document-output"), so
 // the paper, the PDF and the image always match.
 //
 // The page carries:
 //   - the app's own stylesheet, so content cloned from the screen looks like the screen;
 //   - the Readex Pro font embedded inside it by Electron (works offline, same font everywhere);
-//   - A4 page size and margins.
+//   - the page size (A4 or A5) and margins; Electron reads the size from <body data-paper>.
 import { toast } from 'sonner';
 import { CompanySettings } from '@/lib/api';
 import { bannerSrc, esc } from '@/lib/company';
 import { printWhenReady } from '@/lib/print';
 
 export type DocAction = 'print' | 'pdf' | 'image' | 'share-pdf' | 'share-image';
+export type Paper = 'A4' | 'A5';
+
+// Page size, margins (the bottom one holds the page number) and the matching sheet width on screen.
+const PAPER: Record<Paper, { width: string; margin: string; screenPad: string }> = {
+  A4: { width: '210mm', margin: '12mm 12mm 14mm', screenPad: '12mm' },
+  A5: { width: '148mm', margin: '8mm 8mm 10mm', screenPad: '8mm' },
+};
 
 // /*DOC_FONTS*/ is replaced by Electron with the Readex Pro font embedded in the page
 // (electron/main.cjs embedDocFonts), so documents look the same offline and online.
-const DOC_CSS = `
+const docCss = (paper: Paper, pageNumbers: boolean) => `
   /*DOC_FONTS*/
-  @page { size: A4; margin: 12mm; }
+  @page {
+    size: ${paper}; margin: ${PAPER[paper].margin};
+    ${pageNumbers ? `@bottom-center { content: "صفحة " counter(page) " من " counter(pages); direction: rtl; font-family: 'DocFont', Tahoma, Arial, sans-serif; font-size: 9px; color: #666; }` : ''}
+  }
   html, body { background: #fff !important; color: #1a1a2e; }
   body { margin: 0; direction: rtl; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body, body * { font-family: 'DocFont', Tahoma, Arial, sans-serif !important; }
-  /* On screen (image capture) the page is drawn as an A4 sheet with the same margins. */
-  @media screen { body { width: 210mm; box-sizing: border-box; padding: 12mm; } }
+  /* On screen (image capture) the page is drawn as a sheet of the same width and margins. */
+  @media screen { body { width: ${PAPER[paper].width}; box-sizing: border-box; padding: ${PAPER[paper].screenPad}; } }
+  ::-webkit-scrollbar { display: none; }  /* never captured in the image */
   .doc { width: 100%; }
   .no-print, [data-doc-skip], button { display: none !important; }
   table { width: 100%; border-collapse: collapse; }
@@ -58,17 +69,18 @@ function appCss(): string {
 
 export const absUrl = (src: string) => (src.startsWith('data:') ? src : new URL(src, window.location.href).href);
 
-// A full standalone document page.
-export function buildDocument(title: string, body: string): string {
+// A full standalone document page. Invoices pass their paper size and ask for page numbers.
+export function buildDocument(title: string, body: string, opts: { paper?: Paper; pageNumbers?: boolean } = {}): string {
+  const paper = opts.paper ?? 'A4';
   return `<!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
 <meta charset="utf-8" />
 <title>${esc(title)}</title>
 <style>${appCss()}</style>
-<style>${DOC_CSS}</style>
+<style>${docCss(paper, !!opts.pageNumbers)}</style>
 </head>
-<body><div class="doc">${body}</div></body>
+<body data-paper="${paper}"><div class="doc">${body}</div></body>
 </html>`;
 }
 

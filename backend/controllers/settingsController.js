@@ -23,7 +23,8 @@ function generateCSV(headers, rows) {
 }
 
 // ── Company settings ───────────────────────────────────────────────────────
-const COMPANY_KEYS = ['name', 'address', 'phones', 'extra', 'footer', 'banner'];
+// invoicePaper: 'A5' | 'A4' (empty = A5, the client's paper)
+const COMPANY_KEYS = ['name', 'address', 'phones', 'extra', 'footer', 'banner', 'invoicePaper'];
 
 // GET /api/settings/company
 exports.getCompany = (req, res) => {
@@ -47,6 +48,9 @@ exports.updateCompany = (req, res) => {
     }
     if (body.banner && !/^data:image\/(png|jpe?g|webp);base64,/.test(body.banner)) {
       return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (PNG أو JPG)' });
+    }
+    if (body.invoicePaper !== undefined && !['', 'A4', 'A5'].includes(String(body.invoicePaper))) {
+      return res.status(400).json({ error: 'مقاس الورقة لازم يكون A4 أو A5' });
     }
     const upsert = db.prepare('INSERT INTO company_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
     db.transaction(() => {

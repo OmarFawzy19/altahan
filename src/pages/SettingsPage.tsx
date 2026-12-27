@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CompanySettings, SettingsAPI } from '@/lib/api';
-import { DEFAULT_COMPANY, bannerSrc, setCompanyCache } from '@/lib/company';
+import { DEFAULT_COMPANY, bannerSrc, setCompanyCache, invoicePaperOf } from '@/lib/company';
+import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -119,6 +120,20 @@ export default function SettingsPage() {
               )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">يفضل صورة عريضة (زي 2800×350). أقصى حجم 3 ميجا.</p>
+          </div>
+
+          <div>
+            <Label id="c-paper">مقاس ورقة الفاتورة</Label>
+            <div role="radiogroup" aria-labelledby="c-paper" className="mt-2 inline-flex rounded-lg border border-border p-1 bg-muted">
+              {([['A5', 'A5 (نص ورقة)'], ['A4', 'A4 (ورقة كاملة)']] as const).map(([v, label]) => (
+                <button key={v} type="button" role="radio" aria-checked={invoicePaperOf(form) === v} disabled={loading}
+                  onClick={() => setForm(f => ({ ...f, invoicePaper: v }))}
+                  className={cn('px-4 py-1.5 rounded-md text-sm font-semibold', invoicePaperOf(form) === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">ده المقاس اللي الفاتورة بتتطبع وتتحفظ PDF وصورة بيه. تقدر تغيّره لفاتورة واحدة من شاشة الفاتورة نفسها.</p>
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
